@@ -252,199 +252,621 @@ def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "src"
 
 
+TVAPP_MIRRORS = [
+    "https://raw.githubusercontent.com/youhunwl/TVAPP/main/README.md",
+    "https://cdn.jsdelivr.net/gh/youhunwl/TVAPP@main/README.md",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/youhunwl/TVAPP/main/README.md",
+]
+TVAPP_REPO = "https://github.com/youhunwl/TVAPP"
+ZHUJU_REPO = "https://github.com/laoma528/awesome-zhuiju-free"
+
+# 同一个软件在两个仓库里名字不一样时的归并表（key 为 norm_name 之后的名字）
+APP_ALIAS = {
+    "fongmi蜂蜜": "fongmi影视",
+    "羊壳peekpro": "peekpro",
+}
+
+# 给小白看的白话说明（key 为 norm_name(name)）。tag 是用途标签。
+APP_DESC = {
+    # ---- 影视盒子（空壳，需要自己填源）----
+    "tvbox(白壳/黑壳)": {"desc": "最基础的空壳盒子：装好是空的，要自己填源地址。完全开源、没有广告，首页那三个源就是给它这类软件用的。白壳轻量、黑壳功能多，任选一个。", "tag": "空壳 · 要填源"},
+    "webhometv": {"desc": "FongMi 的改进版，开源。可以把首页换成漂亮网页（比如首页推荐的追剧网页），手机和电视的配置还能同步。功能多，要自己填源。", "tag": "空壳 · 要填源"},
+    "fongmi影视": {"desc": "圈里最有名的“蜂蜜影视”，部分开源。播放流畅，支持弹幕、直播、投屏，电视版和手机版都有。是空壳，要自己填源。", "tag": "空壳 · 要填源"},
+    "影视仓": {"desc": "老牌空壳盒子，用遥控器操作很顺手，支持“多仓”（一次配很多线路）。闭源；要自己填源；需要安卓 6.0 以上。", "tag": "空壳 · 要填源"},
+    "影视仓v3": {"desc": "影视仓的老电视专用版，安卓 4.4 以下的老电视、老盒子装这个。要自己填源。", "tag": "老电视专用 · 要填源"},
+    "新五岳影视tv": {"desc": "装完不用设置，内置海量片源，可看直播，4K 不用扫码，只有电视版。", "tag": "内置源 · 装完就能看"},
+    "小苹果影视": {"desc": "内置上百条线路，不用填源，装上就能看。适合嫌配置麻烦的人。", "tag": "内置源 · 装完就能看"},
+    "及时雨影视": {"desc": "和小苹果影视同一个作者，多了缓存下载功能（能播的就能下载）。", "tag": "内置源 · 装完就能看"},
+    "月光宝盒box": {"desc": "内置好片源的盒子，装上不用填源就能看。片源由作者维护，可能失效或弹广告。", "tag": "内置源 · 装完就能看"},
+    "月光宝盒max": {"desc": "月光宝盒的多仓版：内置多条线路，默认是宝盒的源，可在设置里更换。", "tag": "内置源 · 装完就能看"},
+    "月光宝盒plus": {"desc": "月光宝盒功能最全的版本，点播 + 直播都有，内置片源。", "tag": "内置源 · 装完就能看"},
+    "宝盒tv": {"desc": "基于 OK 影视做的、内置片源的影视 TV。", "tag": "内置源 · 装完就能看"},
+    "宝盒tv(fm内置版)": {"desc": "基于 FongMi 壳子做的、内置片源的宝盒版本。", "tag": "内置源 · 装完就能看"},
+    "欧歌影视": {"desc": "基于影视仓魔改，内置欧歌的源，装完就能看；有广告请别信。", "tag": "内置源 · 装完就能看"},
+    "欧歌影视魔改": {"desc": "欧歌影视的另一个魔改版本，同样内置源，装完就能看。", "tag": "内置源 · 装完就能看"},
+    "七星影仓": {"desc": "基于影视仓、内置片源的版本，进去点“配置”再点确定即可。目前可能失效。", "tag": "内置源 · 装完就能看"},
+    "七星影仓v3": {"desc": "七星影仓的老电视专用版，安卓 4.4 以下可用，内置片源。", "tag": "老电视专用 · 内置源"},
+    "好好看tv版": {"desc": "网飞猫同系列的干净版本，无广告，内置片源。", "tag": "内置源 · 装完就能看"},
+    "饭太硬": {"desc": "内置“饭太硬”片源的版本。目前状态不太好，能不能用看运气。", "tag": "内置源"},
+    "fm影视内置共存版": {"desc": "FongMi 的内置多仓版：自带线路，不用自己配源，还能和别的版本同时装（共存）。", "tag": "内置源 · 装完就能看"},
+    "ok影视内置共存版": {"desc": "OK 影视的内置多仓版：自带多条线路，可与原版同时装（共存）。", "tag": "内置源 · 装完就能看"},
+    # ---- 影视盒子（二开空壳）----
+    "ok影视": {"desc": "FongMi 的改版，加了不少新功能，遥控器体验好。是空壳，要自己填源。文件带“电视版”的装在电视上。", "tag": "空壳 · 要填源"},
+    "ok影视pro": {"desc": "OK 影视的增强版：多了在线字幕、弹幕搜索和 VLC/MPV 播放器，但要看广告激活 Pro；不想看广告就用标准版。", "tag": "空壳 · 要填源"},
+    "peekpro": {"desc": "FongMi 的改版，界面颜值高，支持弹幕。要自己填源。", "tag": "空壳 · 要填源"},
+    "newbox": {"desc": "基于黑壳 TVBox 改的，支持多仓、有手机版。要自己填源。", "tag": "空壳 · 要填源"},
+    "mediamix(原521影视)": {"desc": "基于 FongMi 蜂蜜版改的空壳，界面简洁，有电视版和手机版。要自己填源。", "tag": "空壳 · 要填源"},
+    "mediamix(521影视)": {"desc": "基于 FongMi 蜂蜜版改的空壳，界面简洁，有电视版和手机版。要自己填源。", "tag": "空壳 · 要填源"},
+    "影视魔改": {"desc": "FongMi 的魔改版，手机电视都能用，还支持实时语音字幕翻译。要自己填源。", "tag": "空壳 · 要填源"},
+    "xmbox": {"desc": "开源的小盒子播放器，界面简洁，电视和手机都能用。要自己填源。", "tag": "空壳 · 要填源"},
+    "猫窝meow": {"desc": "开源的新一代盒子，手机/电脑/电视都能用，可导入 TVBox/FongMi 的源。比较新，适合愿意折腾的人；要自己填源。", "tag": "空壳 · 要填源"},
+    "小猫影视": {"desc": "多平台播放器（安卓/Windows/Mac 等），支持 VOD / JS 扩展源，适合多设备都用的人。", "tag": "空壳 · 要填源"},
+    "动漫鸭": {"desc": "名字叫动漫鸭，其实是多线路影视播放器；内置源，不用注册登录、无广告，装完就能看。", "tag": "内置源 · 装完就能看"},
+    "uz影视": {"desc": "免费追剧 + 直播，支持投屏，iOS / 安卓 / 电脑都有。", "tag": "多平台"},
+    "cinetry": {"desc": "多平台的本地影音播放器（安卓/Windows/Mac 等），偏本地片库，不是专门看电视的。", "tag": "播放器"},
+    "影视box合集": {"desc": "很多空壳安装包的合集页，不知道选哪个的话，直接用上面的推荐就好。", "tag": "合集页"},
+    # ---- 播放器 ----
+    "kodi": {"desc": "开源的全能媒体播放器，适合折腾本地片库和插件的高手；只是想看电视的话不用装它。", "tag": "播放器"},
+    "mxplayer播放器": {"desc": "本地视频播放器，不是用来看在线影视的；已去广告并自带解码器。", "tag": "播放器"},
+    "mxplayer播放器pro版": {"desc": "MX Player 专业版（解锁了 VIP）；本地播放用免费版就够了。", "tag": "播放器"},
+}
+
+
+def fix_url(u: str) -> str:
+    u = (u or "").strip().strip("`")
+    u = re.sub(r"^(https?):/(?!/)", r"\1://", u)
+    return u
+
+
+def norm_url(u: str) -> str:
+    """Normalized URL used for deduplication across the two upstream repos."""
+    u = fix_url(u)
+    try:
+        p = urllib.parse.urlsplit(u)
+        scheme = p.scheme.lower()
+        host = (p.hostname or "").lower()
+        try:
+            host = host.encode("idna").decode("ascii")
+        except Exception:
+            host = ".".join(l if l.isascii() else "xn--" + l.encode("punycode").decode("ascii") for l in host.split("."))
+        port = p.port
+        if (scheme == "http" and port == 80) or (scheme == "https" and port == 443):
+            port = None
+        netloc = host + (f":{port}" if port else "")
+        path = p.path.rstrip("/")
+        return urllib.parse.urlunsplit((scheme, netloc, path, p.query, ""))
+    except Exception:
+        return u.rstrip("/").lower()
+
+
+def strip_md(s: str) -> str:
+    s = s or ""
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+    s = s.replace("**", "").replace("`", "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def norm_name(s: str) -> str:
+    s = strip_md(s)
+    s = re.sub(r"\s+", "", s).lower()
+    s = s.replace("（", "(").replace("）", ")")
+    s = s.rstrip("。. ")
+    return APP_ALIAS.get(s, s)
+
+
+def version_key(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v or "")))
+
+
+def parse_tvapp_readme(text: str) -> dict:
+    """Parse youhunwl/TVAPP README: app tables + 接口源/直播源 code blocks."""
+    out = {"apps": [], "vod": [], "live": []}
+    lines = text.splitlines()
+    cat_map = {"TVBox 影视": "vod", "影音播放器": "player", "电视直播": "live"}
+    section = ""
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        hm = re.match(r"^#{2,4}\s+(.*)$", line)
+        if hm:
+            section = strip_md(hm.group(1))
+            i += 1
+            continue
+        if line.startswith("| APP名称") or line.startswith("|APP名称"):
+            header = [c.strip() for c in line.strip("|").split("|")]
+            idx = {h: k for k, h in enumerate(header)}
+            cat = cat_map.get(section)
+            i += 2  # header separator row
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if len(cells) < len(header):
+                    cells += [""] * (len(header) - len(cells))
+
+                def cell(key):
+                    k = idx.get(key)
+                    return cells[k] if k is not None and k < len(cells) else ""
+
+                name = strip_md(cell("APP名称"))
+                dl_cell = cell("下载地址")
+                dm = re.search(r"\]\(([^)]+)\)", dl_cell)
+                url = dm.group(1).strip() if dm else ""
+                if url.startswith("/"):
+                    url = TVAPP_REPO + "/blob/main" + url
+                if cat and name:
+                    out["apps"].append({
+                        "name": name,
+                        "version": cell("版本").strip(),
+                        "url": url,
+                        "status": cell("状态").strip(),
+                        "open_source": cell("源码开源").strip(),
+                        "remark": strip_md(cell("备注")),
+                        "category": cat,
+                        "source": "TVAPP",
+                    })
+                i += 1
+            continue
+        i += 1
+
+    # fenced blocks under "接口源" / "直播源" sections
+    mode = None
+    in_code = False
+    group = ""
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("## "):
+            title = line[3:].strip()
+            mode = "vod" if title.startswith("接口源") else "live" if title.startswith("直播源") else None
+            in_code = False
+            group = ""
+            continue
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
+        if not in_code or not mode or not line:
+            continue
+        if "http" not in line and (line.endswith("：") or line.endswith(":")):
+            group = line.rstrip("：:").strip()
+            continue
+        url_part, _, name_part = line.partition("#")
+        url = fix_url(url_part.strip())
+        if not url.startswith("http"):
+            continue
+        name = name_part.strip() or url
+        if mode == "vod":
+            out["vod"].append({"url": url, "name": name, "group": group, "multi": "多仓" in group})
+        else:
+            out["live"].append({"url": url, "name": name, "group": group})
+    return out
+
+
+def collect_apps(tvapp_apps: list, zhuiju_resources: list) -> list:
+    """Merge apps from both repos: same app -> keep the newer version."""
+    merged: dict[str, dict] = {}
+    order: list[str] = []
+
+    def upsert(entry: dict):
+        key = norm_name(entry["name"])
+        entry["key"] = key
+        entry.setdefault("alt_urls", [])
+        if key not in merged:
+            merged[key] = entry
+            order.append(key)
+            return
+        cur = merged[key]
+
+        def merge_meta(dst: dict, src: dict):
+            urls = (dst.get("alt_urls") or []) + [src.get("url")] + (src.get("alt_urls") or [])
+            dst["alt_urls"] = sorted({u for u in urls if u and u != dst.get("url")})
+            dst["sources"] = sorted(set((dst.get("sources") or [dst.get("source")]) + (src.get("sources") or [src.get("source")])))
+            dst["open_source"] = dst.get("open_source") or src.get("open_source") or ""
+            dst["remark"] = dst.get("remark") or src.get("remark") or ""
+            dst["status"] = dst.get("status") or src.get("status") or ""
+
+        nv, cv = version_key(entry.get("version")), version_key(cur.get("version"))
+        newer = nv > cv or (nv == cv and entry.get("source") == "TVAPP" and cur.get("source") != "TVAPP") or (bool(nv) and not cv)
+        if newer:
+            new = dict(entry)
+            merge_meta(new, cur)
+            merged[key] = new
+        else:
+            merge_meta(cur, entry)
+
+    for a in tvapp_apps:
+        upsert({
+            "name": a["name"], "version": a.get("version", ""), "url": a.get("url", ""),
+            "category": a.get("category", "vod"), "source": "TVAPP", "sources": ["TVAPP"],
+            "open_source": {"🟢": "green", "🟡": "partial"}.get((a.get("open_source") or "").strip(), ""),
+            "status": (a.get("status") or "").strip(), "remark": a.get("remark", ""), "alt_urls": [],
+        })
+    for r in zhuiju_resources:
+        if r.get("category") != "player":
+            continue
+        key = norm_name(r["name"])
+        open_tag = "green" if any("开源" in t for t in (r.get("tags") or [])) else ""
+        upsert({
+            "name": r["name"], "version": "", "url": r["url"],
+            "category": "player" if key == "kodi" else "vod",
+            "source": "awesome-zhuiju-free", "sources": ["awesome-zhuiju-free"],
+            "open_source": open_tag, "status": "",
+            "remark": r.get("summary_short") or r.get("summary") or "", "alt_urls": [],
+        })
+    apps = []
+    for k in order:
+        a = merged[k]
+        info = APP_DESC.get(k, {})
+        a["desc"] = info.get("desc") or a.get("remark") or ""
+        a["tag"] = info.get("tag", "")
+        apps.append(a)
+    return apps
+
+
+BASE_CSS = """
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1020; color: #e6e9f2;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.65; }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 20px 56px; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .5px; }
+  .sub { margin: 0 0 8px; color: #b9c2da; font-size: 16px; }
+  .meta { margin: 0 0 24px; color: #6f7a99; font-size: 13px; }
+  .meta a, a { color: #7fb4ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .block { margin-top: 30px; }
+  .block h2 { font-size: 20px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .step { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #2f6fed; color: #fff;
+    align-items: center; justify-content: center; font-size: 14px; flex: none; }
+  .lead { margin: 0 0 12px; color: #b9c2da; font-size: 15px; }
+  .steps { margin: 0; padding-left: 22px; color: #b9c2da; font-size: 14px; }
+  .steps li { margin: 4px 0; }
+  .steps b { color: #e6e9f2; }
+  .big-btn { display: inline-block; background: #2f6fed; color: #fff; font-size: 16px; font-weight: 600;
+    padding: 12px 26px; border-radius: 10px; margin-top: 4px; }
+  .big-btn:hover { background: #3f7efc; text-decoration: none; }
+  .cards { display: grid; gap: 16px; }
+  .card { background: #131a30; border: 1px solid #232d4d; border-radius: 14px; padding: 18px 20px; }
+  .card.rec { border-color: #2f6fed; box-shadow: 0 0 0 1px rgba(47, 111, 237, .35) inset; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .card h2 { margin: 0; font-size: 19px; }
+  .no { color: #7fb4ff; margin-right: 8px; }
+  .badge { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #1d2a4d; color: #9ec1ff; white-space: nowrap; }
+  .card.rec .badge { background: #1f4fbf; color: #fff; }
+  .desc { margin: 10px 0 14px; color: #b9c2da; font-size: 14px; }
+  .url-row { display: flex; gap: 8px; align-items: stretch; }
+  .url-row code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: #0b1020;
+    border: 1px solid #2a3558; border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #cfe0ff; }
+  .url-row button { background: #2f6fed; color: #fff; border: 0; border-radius: 8px; padding: 0 16px;
+    font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .url-row button:hover { background: #3f7efc; }
+  .url-row button.done { background: #1f8f5f; }
+  .how { margin-top: 30px; }
+  .how h2 { font-size: 18px; margin: 0 0 8px; }
+  .how ol { margin: 0 0 12px; padding-left: 22px; color: #b9c2da; font-size: 14px; }
+  .how code { background: #131a30; padding: 1px 6px; border-radius: 5px; color: #cfe0ff; }
+  .links { font-size: 13px; color: #6f7a99; }
+  .links a { margin-right: 4px; }
+  .report { margin-top: 34px; }
+  .report h2 { font-size: 18px; margin: 0 0 4px; }
+  .report h3 { font-size: 15px; margin: 22px 0 8px; color: #cfd6ea; }
+  .report .meta { margin: 0 0 6px; }
+  .table-wrap { overflow-x: auto; border: 1px solid #232d4d; border-radius: 10px; background: #131a30; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #1c2440; }
+  th { color: #9aa4c0; font-weight: 600; white-space: nowrap; background: #10162b; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; white-space: nowrap; }
+  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #a9b6d6; white-space: nowrap; }
+  td.note { color: #9aa4c0; }
+  .kind { font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .kind.ok { background: #123a2a; color: #7ee2b0; }
+  .kind.bad { background: #3a1a1e; color: #ff9aa5; }
+  footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #1c2440; color: #6f7a99; font-size: 12px; }
+"""
+
+APPS_CSS = """
+  .guide { background: #131a30; border: 1px solid #232d4d; border-radius: 14px; padding: 16px 20px; margin-bottom: 8px; }
+  .guide h2 { margin: 0 0 8px; font-size: 17px; }
+  .guide ul { margin: 0; padding-left: 20px; color: #b9c2da; font-size: 14px; }
+  .guide li { margin: 5px 0; }
+  .guide b { color: #e6e9f2; }
+  .app { background: #131a30; border: 1px solid #232d4d; border-radius: 14px; padding: 16px 20px; }
+  .app h3 { margin: 0; font-size: 18px; }
+  .app-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .ver { color: #9aa4c0; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+  .tags { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 12px; padding: 1px 9px; border-radius: 999px; background: #1d2a4d; color: #9ec1ff; white-space: nowrap; }
+  .tag.good { background: #123a2a; color: #7ee2b0; }
+  .tag.partial { background: #3a3215; color: #ffd479; }
+  .tag.warn { background: #3a1a1e; color: #ff9aa5; }
+  .app .desc { margin: 10px 0 14px; }
+  .app-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .dl { display: inline-block; background: #2f6fed; color: #fff; font-size: 14px; padding: 8px 20px; border-radius: 8px; }
+  .dl:hover { background: #3f7efc; text-decoration: none; }
+  .alt { font-size: 12px; color: #6f7a99; }
+  .list { display: grid; gap: 14px; }
+  details { margin-top: 22px; background: #131a30; border: 1px solid #232d4d; border-radius: 12px; padding: 12px 16px; }
+  details summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+  details .table-wrap { margin-top: 10px; }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+"""
+
+COPY_JS = """
+document.querySelectorAll("button[data-copy]").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var text = document.getElementById(btn.dataset.copy).textContent;
+    function done() {
+      btn.textContent = "已复制";
+      btn.classList.add("done");
+      setTimeout(function () { btn.textContent = "复制"; btn.classList.remove("done"); }, 1500);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } finally { document.body.removeChild(ta); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  });
+});
+"""
+
+
+def _kind_badge(kind: str) -> str:
+    cls = "ok" if kind in ("single", "multi", "live") else "bad"
+    return f'<span class="kind {cls}">{html.escape(str(kind))}</span>'
+
+
+def _table(headers: list, rows: list) -> str:
+    th = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    return '<div class="table-wrap"><table><thead><tr>' + th + "</tr></thead><tbody>\n" + "\n".join(rows) + "\n</tbody></table></div>"
+
+
 def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: int,
                  clean_count: int, live_count: int, repo_url: str | None,
                  vod_rows: list | None = None, live_rows: list | None = None,
-                 clean_rows: list | None = None) -> str:
-    """Static landing page listing the three generated configs + embedded probe report."""
+                 clean_rows: list | None = None, app_count: int = 0) -> str:
+    """Landing page: 1) what is this  2) download apps  3) configure sources  + embedded report."""
     e = html.escape
     b = base.rstrip("/")
 
-    def kind_badge(kind: str) -> str:
-        cls = "ok" if kind in ("single", "multi", "live") else "bad"
-        return f'<span class="kind {cls}">{e(str(kind))}</span>'
+    carousel = []
+    for c in [
+        {"no": "①", "id": "u-vod", "title": "透传多仓", "badge": "线路最多", "rec": False,
+         "desc": f"直接把网上整理的 {vod_count} 条线路地址打包在一起，线路最多。但配置里带着第三方插件（spider jar）和网络设置（hosts/doh/proxy），加载时软件会先弹窗让你确认，适合懂一点、想要更多源的人。",
+         "url": f"{b}/zhuiju-vod-multi.json"},
+        {"no": "②", "id": "u-clean", "title": "清洗多仓", "badge": "推荐 · 最安全", "rec": True,
+         "desc": f"我们把插件和网络设置全部去掉，只保留普通的片源站，共 {clean_count} 条线路，用起来更放心。不确定选哪个就用它；线路比 ① 少一些。",
+         "url": f"{b}/zhuiju-vod-clean-multi.json"},
+        {"no": "③", "id": "u-live", "title": "直播源", "badge": "看电视直播", "rec": False,
+         "desc": f"专门用来看电视频道（央视、卫视等）的源，共 {live_count} 条。它不能用来看电影，要填在软件的「直播配置」里。",
+         "url": f"{b}/zhuiju-live.json"},
+    ]:
+        carousel.append(
+            f'      <article class="card{" rec" if c["rec"] else ""}">\n'
+            f'        <div class="card-top"><h2><span class="no">{c["no"]}</span>{e(c["title"])}</h2><span class="badge">{e(c["badge"])}</span></div>\n'
+            f'        <p class="desc">{e(c["desc"])}</p>\n'
+            f'        <div class="url-row"><code id="{c["id"]}">{e(c["url"])}</code><button type="button" data-copy="{c["id"]}">复制</button></div>\n'
+            f'      </article>')
 
-    def table(headers: list[str], rows: list[str]) -> str:
-        th = "".join(f"<th>{e(h)}</th>" for h in headers)
-        return f'<div class="table-wrap"><table><thead><tr>{th}</tr></thead><tbody>\n' + "\n".join(rows) + "\n</tbody></table></div>"
+    extra_links = [
+        '<a href="apps.html">软件下载页</a>',
+        '<a href="zhuiju-vod-multi.json">透传 JSON</a>',
+        '<a href="zhuiju-vod-clean-multi.json">清洗 JSON</a>',
+        '<a href="zhuiju-live.json">直播 JSON</a>',
+        '<a href="report.md">report.md</a>',
+    ]
+    if repo_url:
+        extra_links.append(f'<a href="{e(repo_url)}">源码仓库</a>')
 
     vod_html_rows = []
-    for name, url, kind, sites, ks, risky, note in (vod_rows or []):
+    for name, url, kind, sites, ks, risky, note, src in (vod_rows or []):
         vod_html_rows.append(
-            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{kind_badge(kind)}</td>'
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
             f'<td class="num">{e(str(sites))}</td><td class="mono">{e(ks)}</td>'
-            f'<td class="mono">{e(risky)}</td><td class="note">{e(note)}</td></tr>'
-        )
+            f'<td class="mono">{e(risky)}</td><td class="note">{e(note)}</td></tr>')
     live_html_rows = []
-    for name, url, kind, note in (live_rows or []):
+    for name, url, kind, note, src in (live_rows or []):
         live_html_rows.append(
-            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{kind_badge(kind)}</td>'
-            f'<td class="note">{e(note)}</td></tr>'
-        )
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
+            f'<td class="note">{e(note)}</td></tr>')
     clean_html_rows = []
     for disp, url, kept, fname, note in (clean_rows or []):
         out = f'<a href="clean/{e(fname)}">{e(fname)}</a>' if fname not in ("-", "") else "-"
         clean_html_rows.append(
             f'<tr><td title="{e(url)}">{e(str(disp))}</td><td class="num">{e(str(kept))}</td>'
-            f'<td class="mono">{out}</td><td class="note">{e(str(note))}</td></tr>'
-        )
+            f'<td class="mono">{out}</td><td class="note">{e(str(note))}</td></tr>')
+
     report_html = "\n".join([
         '  <section class="report" id="report">',
         '    <h2>探测报告</h2>',
         f'    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} · '
-        f'可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条</p>',
+        f'可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条 · 软件 {app_count} 款</p>',
         '    <h3>点播配置探测（tvbox_config）</h3>',
-        table(["名称", "结果", "站点数", "jar/js/py/http", "风险字段", "备注"], vod_html_rows),
+        _table(["名称", "来源", "结果", "站点数", "jar/js/py/http", "风险字段", "备注"], vod_html_rows),
         '    <h3>直播源探测（subscription）</h3>',
-        table(["名称", "结果", "备注"], live_html_rows),
+        _table(["名称", "来源", "结果", "备注"], live_html_rows),
         '    <h3>清洗明细（clean/）</h3>',
-        table(["名称", "保留站点数", "输出文件", "备注"], clean_html_rows),
+        _table(["名称", "保留站点数", "输出文件", "备注"], clean_html_rows),
         '  </section>',
     ])
-    cards = [
-        {
-            "no": "①", "id": "u-vod", "title": "透传多仓", "badge": "源最多",
-            "desc": f"直接引用上游列出的 {vod_count} 条配置（单仓 + 多仓），线路最全。"
-                    "配置里自带的 hosts / doh / proxy 会被客户端应用，csp_ 站点会下载并运行第三方 spider jar"
-                    "（WebHomeTV 会先弹「远程依赖确认」）。",
-            "url": f"{b}/zhuiju-vod-multi.json",
-        },
-        {
-            "no": "②", "id": "u-clean", "title": "清洗多仓", "badge": "最安全",
-            "desc": f"脚本把每个源重新下载清洗：删掉 hosts / doh / proxy / rules / ads / headers / spider，"
-                    f"只保留 type 0/1 的苹果 CMS 采集站，共 {clean_count} 条线路。不执行任何第三方 jar，源比 ① 少。",
-            "url": f"{b}/zhuiju-vod-clean-multi.json",
-        },
-        {
-            "no": "③", "id": "u-live", "title": "直播源", "badge": "IPTV",
-            "desc": f"直播配置（{{\"lives\":[...]}}）：从上游 subscription 分类里探测可用的 m3u / txt 直播源，"
-                    f"共 {live_count} 条。填到 WebHomeTV 的直播配置里使用。",
-            "url": f"{b}/zhuiju-live.json",
-        },
-    ]
-    card_html = []
-    for c in cards:
-        card_html.append(f"""      <article class="card">
-        <div class="card-top"><h2><span class="no">{c["no"]}</span>{e(c["title"])}</h2><span class="badge">{e(c["badge"])}</span></div>
-        <p class="desc">{e(c["desc"])}</p>
-        <div class="url-row"><code id="{c["id"]}">{e(c["url"])}</code><button type="button" data-copy="{c["id"]}">复制</button></div>
-      </article>""")
-    extra_links = [
-        '<a href="zhuiju-vod-multi.json">透传 JSON</a>',
-        '<a href="zhuiju-vod-clean-multi.json">清洗 JSON</a>',
-        '<a href="zhuiju-live.json">直播 JSON</a>',
-        '<a href="report.md">探测报告 report.md</a>',
-    ]
-    if repo_url:
-        extra_links.append(f'<a href="{e(repo_url)}">源码仓库</a>')
+
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>zhuiju-sources · WebHomeTV / FongMi 配置入口</title>
-<style>
-  :root {{ color-scheme: dark; }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin: 0; background: #0b1020; color: #e6e9f2;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-    line-height: 1.65; }}
-  main {{ max-width: 920px; margin: 0 auto; padding: 40px 20px 56px; }}
-  h1 {{ margin: 0 0 6px; font-size: 30px; letter-spacing: .5px; }}
-  .sub {{ margin: 0 0 8px; color: #9aa4c0; font-size: 15px; }}
-  .meta {{ margin: 0 0 28px; color: #6f7a99; font-size: 13px; }}
-  .meta a, a {{ color: #7fb4ff; text-decoration: none; }}
-  a:hover {{ text-decoration: underline; }}
-  .cards {{ display: grid; gap: 16px; }}
-  .card {{ background: #131a30; border: 1px solid #232d4d; border-radius: 14px; padding: 18px 20px; }}
-  .card-top {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; }}
-  .card h2 {{ margin: 0; font-size: 19px; }}
-  .no {{ color: #7fb4ff; margin-right: 8px; }}
-  .badge {{ font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #1d2a4d; color: #9ec1ff; white-space: nowrap; }}
-  .desc {{ margin: 10px 0 14px; color: #b9c2da; font-size: 14px; }}
-  .url-row {{ display: flex; gap: 8px; align-items: stretch; }}
-  .url-row code {{ flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: #0b1020;
-    border: 1px solid #2a3558; border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #cfe0ff; }}
-  .url-row button {{ background: #2f6fed; color: #fff; border: 0; border-radius: 8px; padding: 0 16px;
-    font-size: 14px; cursor: pointer; white-space: nowrap; }}
-  .url-row button:hover {{ background: #3f7efc; }}
-  .url-row button.done {{ background: #1f8f5f; }}
-  .how {{ margin-top: 30px; }}
-  .how h2 {{ font-size: 18px; margin: 0 0 8px; }}
-  .how ol {{ margin: 0 0 12px; padding-left: 22px; color: #b9c2da; font-size: 14px; }}
-  .how code {{ background: #131a30; padding: 1px 6px; border-radius: 5px; color: #cfe0ff; }}
-  .links {{ font-size: 13px; color: #6f7a99; }}
-  .links a {{ margin-right: 4px; }}
-  .report {{ margin-top: 34px; }}
-  .report h2 {{ font-size: 18px; margin: 0 0 4px; }}
-  .report h3 {{ font-size: 15px; margin: 22px 0 8px; color: #cfd6ea; }}
-  .report .meta {{ margin: 0 0 6px; }}
-  .table-wrap {{ overflow-x: auto; border: 1px solid #232d4d; border-radius: 10px; background: #131a30; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-  th, td {{ padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #1c2440; }}
-  th {{ color: #9aa4c0; font-weight: 600; white-space: nowrap; background: #10162b; }}
-  tr:last-child td {{ border-bottom: 0; }}
-  td.num {{ text-align: right; white-space: nowrap; }}
-  td.mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #a9b6d6; white-space: nowrap; }}
-  td.note {{ color: #9aa4c0; }}
-  .kind {{ font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }}
-  .kind.ok {{ background: #123a2a; color: #7ee2b0; }}
-  .kind.bad {{ background: #3a1a1e; color: #ff9aa5; }}
-  footer {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid #1c2440; color: #6f7a99; font-size: 12px; }}
-</style>
+<title>zhuiju-sources · 电视看片配置入口</title>
+<style>{BASE_CSS}</style>
 </head>
 <body>
 <main>
   <header>
     <h1>zhuiju-sources</h1>
-    <p class="sub">WebHomeTV / FongMi 用的追剧配置入口 · 每天自动同步并部署</p>
-    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} ·
-      数据来源 <a href="https://github.com/laoma528/awesome-zhuiju-free">awesome-zhuiju-free</a>（CC BY 4.0）</p>
+    <p class="sub">在电视上装个软件，填一个视频源地址，就能免费看很多高清电影、电视剧和直播</p>
+    <p class="meta">生成于 {e(generated_at)} · 数据来源 <a href="{ZHUJU_REPO}">awesome-zhuiju-free</a>（CC BY 4.0）、
+      <a href="{TVAPP_REPO}">TVAPP</a>（Apache-2.0）· 上游 updated_at={e(str(upstream_updated_at or "unknown"))}</p>
   </header>
 
-  <section class="cards">
-{chr(10).join(card_html)}
+  <section class="block" id="what">
+    <h2><span class="step">1</span>这是干什么的？</h2>
+    <p class="lead">很简单：把下面的软件装到电视上，再把一个「视频源」地址填进软件里，就能看很多高清电影、电视剧和电视直播。三步搞定：</p>
+    <ol class="steps">
+      <li><b>下载软件</b>：点下面第 2 步，挑一个软件下载并装到电视上。</li>
+      <li><b>打开软件</b>：找到「配置地址」或「点播配置」。</li>
+      <li><b>粘贴源地址</b>：点第 3 步任意一个源的「复制」，粘贴进去保存即可。</li>
+    </ol>
   </section>
 
-  <section class="how">
-    <h2>怎么用</h2>
-    <ol>
-      <li>WebHomeTV 打开「配置」→「点播配置」→ 新增配置，名字随意，地址粘贴 ① 或 ②（点上面的「复制」）。</li>
-      <li>保存并加载后，<code>urls</code> 多仓会展开成一条条线路：第一条自动加载，其余在配置列表里切换。</li>
-      <li>直播：设置 → 直播配置 → 填 ③ 的地址。</li>
-    </ol>
-    <p class="links">原始文件：{' · '.join(extra_links)} · <a href="#report">查看下方探测报告 ↓</a></p>
+  <section class="block" id="apps">
+    <h2><span class="step">2</span>下载软件</h2>
+    <p class="lead">共整理了 {app_count} 款软件：开源的、装完就能看的、老电视专用的都有，每款都写了小白说明，点进去挑一个。</p>
+    <a class="big-btn" href="apps.html">打开软件下载页 →</a>
+  </section>
+
+  <section class="block" id="sources">
+    <h2><span class="step">3</span>配置视频源</h2>
+    <p class="lead">软件本身只是个“空壳播放器”，填了源地址才有片可看。下面三个源的区别看说明，任选一个点「复制」：</p>
+    <div class="cards">
+{chr(10).join(carousel)}
+    </div>
+    <p class="links" style="margin-top:14px">怎么用：软件里打开「配置」→「点播配置」→ 新增配置，粘贴 ① 或 ②；导入后会展开成多条线路，第一条自动加载，其余在配置列表里切换。直播填在「直播配置」里。<br>
+    原始文件：{' · '.join(extra_links)} · <a href="#report">查看下方探测报告 ↓</a></p>
   </section>
 
 {report_html}
 
   <footer>
-    本页只做配置同步：不托管、不推荐任何影视内容；所有源均为第三方链接，时活时死，版权风险由使用者自行承担。每天北京时间 10:00 自动更新。
+    本页只做配置同步和软件链接整理：不托管、不推荐任何影视内容；所有源均为第三方链接，时活时死，版权风险由使用者自行承担。下载软件请只走本页给出的原仓库链接，任何要你付费的都是骗子。每天北京时间 10:00 自动更新。
   </footer>
 </main>
-<script>
-document.querySelectorAll("button[data-copy]").forEach(function (btn) {{
-  btn.addEventListener("click", function () {{
-    var text = document.getElementById(btn.dataset.copy).textContent;
-    function done() {{
-      btn.textContent = "已复制";
-      btn.classList.add("done");
-      setTimeout(function () {{ btn.textContent = "复制"; btn.classList.remove("done"); }}, 1500);
-    }}
-    if (navigator.clipboard && navigator.clipboard.writeText) {{
-      navigator.clipboard.writeText(text).then(done, fallback);
-    }} else {{
-      fallback();
-    }}
-    function fallback() {{
-      var ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      try {{ document.execCommand("copy"); done(); }} finally {{ document.body.removeChild(ta); }}
-    }}
-  }});
-}});
-</script>
+<script>{COPY_JS}</script>
+</body>
+</html>
+"""
+
+
+def render_apps(base: str, generated_at: str, apps: list, extra_apps: list,
+                repo_url: str | None, app_count: int) -> str:
+    e = html.escape
+
+    def card(a: dict) -> str:
+        badges = []
+        if a.get("open_source") == "green":
+            badges.append('<span class="tag good">开源</span>')
+        elif a.get("open_source") == "partial":
+            badges.append('<span class="tag partial">部分开源</span>')
+        if a.get("tag"):
+            badges.append(f'<span class="tag">{e(a["tag"])}</span>')
+        if a.get("status") == "🔴":
+            badges.append('<span class="tag warn">可能已失效</span>')
+        ver = f'<span class="ver">{e(a["version"])}</span>' if a.get("version") else ""
+        alt = ""
+        if a.get("alt_urls"):
+            alt = '<span class="alt">其他下载来源：' + " · ".join(
+                f'<a href="{e(u)}">链接 {i + 1}</a>' for i, u in enumerate(a["alt_urls"][:3])) + "</span>"
+        dl = (f'<a class="dl" href="{e(a["url"])}" target="_blank" rel="noopener">下载 / 查看 →</a>'
+              if a.get("url") else '<span class="alt">暂无下载链接</span>')
+        return (
+            '      <article class="app">\n'
+            f'        <div class="app-head"><h3>{e(a["name"])}</h3>{ver}</div>\n'
+            f'        <div class="tags">{"".join(badges)}</div>\n'
+            f'        <p class="desc">{e(a.get("desc") or a.get("remark") or "")}</p>\n'
+            f'        <div class="app-foot">{dl}{alt}</div>\n'
+            '      </article>')
+
+    vod = [a for a in apps if a.get("category") == "vod"]
+    open_vod = sorted([a for a in vod if a.get("open_source") in ("green", "partial")],
+                      key=lambda a: 0 if a.get("open_source") == "green" else 1)
+    other_vod = [a for a in vod if a.get("open_source") not in ("green", "partial")]
+    players = [a for a in apps if a.get("category") == "player"]
+    lives = [a for a in apps if a.get("category") == "live"]
+
+    live_rows = []
+    for a in lives:
+        dl = f'<a href="{e(a["url"])}" target="_blank" rel="noopener">下载 / 查看 →</a>' if a.get("url") else "-"
+        live_rows.append(
+            f'<tr><td>{e(a["name"])}</td><td class="mono">{e(a.get("version") or "-")}</td>'
+            f'<td class="note">{e(a.get("desc") or a.get("remark") or "")}</td><td>{dl}</td></tr>')
+    live_table = _table(["名称", "版本", "说明", "下载"], live_rows) if live_rows else ""
+
+    extra_rows = []
+    for x in extra_apps:
+        extra_rows.append(
+            f'<tr><td>{e(x["name"])}</td><td class="note">{e(x.get("summary") or "")}</td>'
+            f'<td><a href="{e(x["url"])}" target="_blank" rel="noopener">查看 →</a></td></tr>')
+    extra_table = _table(["名称", "说明", "链接"], extra_rows) if extra_rows else ""
+
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载软件 · zhuiju-sources</title>
+<style>{BASE_CSS}{APPS_CSS}</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← 返回首页</a>
+  <header>
+    <h1>下载软件</h1>
+    <p class="sub">挑一个装到电视上，再回首页复制一个「视频源」地址填进去就能看片</p>
+    <p class="meta">共 {app_count} 款 · 整理自 <a href="{TVAPP_REPO}">youhunwl/TVAPP</a> 与 <a href="{ZHUJU_REPO}">awesome-zhuiju-free</a> ·
+      同名软件已对比版本并保留较新的那个 · 生成于 {e(generated_at)}</p>
+  </header>
+
+  <section class="guide">
+    <h2>30 秒看懂怎么选</h2>
+    <ul>
+      <li><b>想干净、安全</b>：选下面「优先推荐 · 开源软件」里的（TVBox、WebHomeTV、FongMi影视）。它们是空壳，装好后回首页复制 <b>①或②的源地址</b>（新手建议先试 ② 清洗源）填进「配置地址」就行。</li>
+      <li><b>想装上就能看、不想填源</b>：选标着「内置源 · 装完就能看」的（小苹果影视、月光宝盒、欧歌影视…）。片源由软件作者维护，可能失效，也可能弹广告。</li>
+      <li><b>老电视 / 老盒子（安卓 4.4 以下）</b>：找标着「老电视专用」的版本。</li>
+      <li><b>手机 / 平板</b>：找文件名里带「手机版 / mobile」的；电视和盒子选「电视版 / TV / leanback」。</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>⭐ 优先推荐 · 开源软件</h2>
+    <p class="lead">免费、代码公开、没有广告，最放心；需要自己填一次源地址（见首页第 3 步）。</p>
+    <div class="list">
+{chr(10).join(card(a) for a in open_vod)}
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>其他影视盒子</h2>
+    <p class="lead">大多数是「内置源」，装完就能看；也有几款是 FongMi/OK 系的二开空壳，看标签区分。</p>
+    <div class="list">
+{chr(10).join(card(a) for a in other_vod)}
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>播放器（可选）</h2>
+    <p class="lead">不是看电视必须的，喜欢本地播放的可以装。</p>
+    <div class="list">
+{chr(10).join(card(a) for a in players)}
+    </div>
+  </section>
+
+  <details>
+    <summary>电视直播软件（可选，主要看央视/卫视等直播频道）</summary>
+    <p class="lead" style="margin-top:8px">这些是专门的直播软件，多数内置直播源；也可以直接在影视盒子里把首页 ③ 直播源填到「直播配置」。</p>
+    {live_table}
+  </details>
+
+  <details>
+    <summary>其他影视 APP（动漫 / 番剧等，来自追剧指南，非 TVBox 生态）</summary>
+    {extra_table}
+  </details>
+
+  <footer>
+    本页只整理软件下载链接，不托管任何 APK、不推荐影视内容。请只从上面的原仓库链接下载；任何软件里让你付费、加群、输密码的都不要信。版权风险由使用者自行承担。
+  </footer>
+</main>
 </body>
 </html>
 """
@@ -452,7 +874,8 @@ document.querySelectorAll("button[data-copy]").forEach(function (btn) {{
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", default=None, help="resources.json URL (default: upstream raw, with mirrors fallback)")
+    ap.add_argument("--src", default=None, help="awesome-zhuiju-free resources.json URL")
+    ap.add_argument("--tvapp-src", default=None, help="youhunwl/TVAPP README.md URL")
     ap.add_argument("--out", default="out", help="output directory (default: ./out)")
     ap.add_argument("--timeout", type=float, default=12.0)
     ap.add_argument("--workers", type=int, default=8)
@@ -468,7 +891,7 @@ def main() -> int:
     clean_dir.mkdir(parents=True, exist_ok=True)
     base = (args.base_url or "https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/<YOUR_REPO>/main/out").rstrip("/")
 
-    # 1. load resources.json
+    # 1. load resources.json (awesome-zhuiju-free)
     src_candidates = [args.src] if args.src else MIRRORS
     data = None
     for u in src_candidates:
@@ -483,11 +906,22 @@ def main() -> int:
         log("failed to load resources.json from all mirrors")
         return 1
     resources = data.get("resources", [])
+
+    # 1b. load TVAPP README
+    tvapp = {"apps": [], "vod": [], "live": []}
+    for u in ([args.tvapp_src] if args.tvapp_src else TVAPP_MIRRORS):
+        try:
+            _, body, _ = fetch(u, 20)
+            tvapp = parse_tvapp_readme(decode_text(body))
+            log(f"[src] loaded TVAPP README from {u}: apps={len(tvapp['apps'])} vod={len(tvapp['vod'])} live={len(tvapp['live'])}")
+            break
+        except Exception as e:
+            log(f"[src] failed TVAPP {u}: {e}")
+
     attribution = {
         "_meta": {
-            "source": "https://github.com/laoma528/awesome-zhuiju-free",
-            "license": "CC BY 4.0",
-            "upstream_updated_at": data.get("updated_at"),
+            "sources": [ZHUJU_REPO + " (CC BY 4.0)", TVAPP_REPO + " (Apache-2.0)"],
+            "zhuiju_updated_at": data.get("updated_at"),
             "generated_at": now_iso(),
             "generator": "sync_sources.py",
         }
@@ -496,30 +930,76 @@ def main() -> int:
     tv_items = [r for r in resources if r.get("category") == "tvbox_config"]
     live_items = [r for r in resources if r.get("category") == "subscription"]
 
-    # 2. probe VOD configs
-    log(f"[probe] {len(tv_items)} tvbox_config entries")
+    # 2. probe everything
+    log(f"[probe] zhuiju tvbox_config={len(tv_items)} subscription={len(live_items)}")
     with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
         results = list(ex.map(lambda r: (r, probe_config(r["url"], args.timeout)), tv_items))
-    log(f"[probe] {len(live_items)} subscription entries")
     with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
         live_results = list(ex.map(lambda r: (r, probe_live(r["url"], args.timeout)), live_items))
+    log(f"[probe] TVAPP vod={len(tvapp['vod'])} live={len(tvapp['live'])}")
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
+        tv_vod_results = list(ex.map(lambda en: (en, probe_config(en["url"], args.timeout)), tvapp["vod"]))
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
+        tv_live_results = list(ex.map(lambda en: (en, probe_live(en["url"], args.timeout)), tvapp["live"]))
 
-    # 3. passthrough multi-warehouse (FongMi/WebHomeTV urls format)
-    urls = []
-    seen = set()
+    # 3. merge VOD sources (dedupe by normalized URL; TVAPP entries are kept even if unreachable here)
+    tvapp_vod_keys = {norm_url(en["url"]) for en in tvapp["vod"]}
+    seen_vod = {}
+    merged_vod = []
+
+    def add_vod(name, url, pr, source, slug_hint, force=False):
+        key = norm_url(url)
+        if key in seen_vod:
+            return
+        valid = pr["kind"] in ("single", "multi")
+        if not (valid or force):
+            return
+        seen_vod[key] = True
+        kinds = pr.get("api_kinds")
+        ks = f"{kinds['jar']}/{kinds['js']}/{kinds['py']}/{kinds['http']}" if kinds else "-"
+        risky = ",".join(pr.get("risky_fields", [])) or "-"
+        note = pr["note"] if valid else f"{pr['note']}（本机探测失败，仍保留，国内网络或可访问）"
+        src = source
+        if source == "追剧指南" and key in tvapp_vod_keys:
+            src = "两者"
+        merged_vod.append({
+            "name": name, "url": fix_url(url), "kind": pr["kind"], "sites": pr.get("sites", "-"),
+            "ks": ks, "risky": risky, "note": note, "source": src,
+            "slug": slug_hint, "lines": pr.get("lines", []),
+        })
+
     for r, pr in results:
-        if pr["kind"] in ("single", "multi") and r["url"] not in seen:
-            seen.add(r["url"])
-            urls.append({"name": r["name"], "url": r["url"]})
+        add_vod(r["name"], r["url"], pr, "追剧指南", r.get("id") or slug(r["name"]))
+    for i, (en, pr) in enumerate(tv_vod_results):
+        add_vod(en["name"], en["url"], pr, "TVAPP", f"tvapp-{i}", force=True)
+
+    urls = [{"name": m["name"], "url": m["url"]} for m in merged_vod]
     passthrough = dict(attribution)
     passthrough["urls"] = urls
     (out_dir / "zhuiju-vod-multi.json").write_text(json.dumps(passthrough, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 4. live config
+    # 4. merge live sources
+    seen_live = set()
     lives = []
+    live_rows = []
     for r, lr in live_results:
         if lr["kind"] == "live":
-            lives.append({"name": r["name"], "type": 0, "url": r["url"], "ua": "", "epg": "", "playerType": 1})
+            k = norm_url(r["url"])
+            if k not in seen_live:
+                seen_live.add(k)
+                lives.append({"name": r["name"], "type": 0, "url": r["url"], "ua": "", "epg": "", "playerType": 1})
+                live_rows.append((r["name"], r["url"], lr["kind"], lr["note"], "两者" if k in {norm_url(x["url"]) for x in tvapp["live"]} else "追剧指南"))
+    for en, lr in tv_live_results:
+        k = norm_url(en["url"])
+        if k in seen_live:
+            continue
+        seen_live.add(k)
+        nm = en["name"] or en["url"]
+        if "ipv6" in en["group"].lower() or "IPv6" in en["group"]:
+            nm += "（IPv6）"
+        lives.append({"name": nm, "type": 0, "url": en["url"], "ua": "", "epg": "", "playerType": 1})
+        note = lr["note"] if lr["kind"] == "live" else f"{lr['note']}（本机探测失败，仍保留）"
+        live_rows.append((nm, en["url"], lr["kind"], note, "TVAPP"))
     live_cfg = dict(attribution)
     live_cfg["lives"] = lives
     (out_dir / "zhuiju-live.json").write_text(json.dumps(live_cfg, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -529,12 +1009,13 @@ def main() -> int:
     clean_report = []
     if not args.no_probe:
         clean_jobs = []  # (display name, url, file slug)
-        for r, pr in results:
-            if pr["kind"] == "single":
-                clean_jobs.append((r["name"], r["url"], r["id"]))
-            elif pr["kind"] == "multi":
-                for i, line in enumerate(pr.get("lines", [])):
-                    clean_jobs.append((f"{r['name']}/{line['name']}", line["url"], f"{r['id']}-{i}-{slug(line['name'])}"))
+        for m in merged_vod:
+            if m["kind"] == "single":
+                clean_jobs.append((m["name"], m["url"], m["slug"]))
+            elif m["kind"] == "multi":
+                for i, line in enumerate(m["lines"]):
+                    clean_jobs.append((f"{m['name']}/{line.get('name') or line.get('url')}", line["url"], f"{m['slug']}-{i}-{slug(line.get('name') or 'line')}"))
+        log(f"[clean] fetching {len(clean_jobs)} configs")
         with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
             clean_results = list(ex.map(lambda j: (j, probe_config(j[1], args.timeout)), clean_jobs))
         for i, (job, pr) in enumerate(clean_results):
@@ -565,40 +1046,51 @@ def main() -> int:
         clean_multi["urls"] = clean_entries
         (out_dir / "zhuiju-vod-clean-multi.json").write_text(json.dumps(clean_multi, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 6. report
-    vod_rows = []
-    for r, pr in results:
-        kinds = pr.get("api_kinds")
-        ks = f"{kinds['jar']}/{kinds['js']}/{kinds['py']}/{kinds['http']}" if kinds else "-"
-        risky = ",".join(pr.get("risky_fields", [])) or "-"
-        vod_rows.append((r["name"], r["url"], pr["kind"], str(pr.get("sites", "-")), ks, risky, pr["note"]))
-    live_rows = [(r["name"], r["url"], lr["kind"], lr["note"]) for r, lr in live_results]
+    # 6. apps
+    apps = collect_apps(tvapp["apps"], resources)
+    extra_apps = [
+        {"name": r["name"], "url": r["url"], "summary": r.get("summary_short") or r.get("summary") or ""}
+        for r in resources if r.get("category") == "video_app"
+    ]
+    apps_payload = dict(attribution)
+    apps_payload["apps"] = [
+        {k: a.get(k) for k in ("name", "version", "url", "alt_urls", "category", "open_source", "status", "tag", "desc", "sources")}
+        for a in apps
+    ]
+    (out_dir / "apps.json").write_text(json.dumps(apps_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    apps_html = render_apps(base, now_iso(), apps, extra_apps, args.repo_url, len(apps))
+    (out_dir / "apps.html").write_text(apps_html, encoding="utf-8")
+    log(f"[apps] merged {len(apps)} apps ({len(tvapp['apps'])} from TVAPP)")
+
+    # 7. report
+    vod_rows = [(m["name"], m["url"], m["kind"], str(m["sites"]), m["ks"], m["risky"], m["note"], m["source"]) for m in merged_vod]
     clean_rows = list(clean_report)
     lines = [
-        "# awesome-zhuiju-free 同步报告",
+        "# zhuiju-sources 同步报告",
         "",
         f"- 生成时间：{now_iso()}",
-        f"- 上游数据：https://github.com/laoma528/awesome-zhuiju-free（CC BY 4.0，updated_at={data.get('updated_at')}）",
-        f"- 可用多仓线路（透传）：{len(urls)} 条 → `zhuiju-vod-multi.json`",
+        f"- 上游数据：{ZHUJU_REPO}（CC BY 4.0，updated_at={data.get('updated_at')}）、{TVAPP_REPO}（Apache-2.0）",
+        f"- 可用多仓线路（透传）：{len(urls)} 条 → `zhuiju-vod-multi.json`（含 TVAPP 收录、本机探测失败但保留的地址）",
         f"- 清洗后多仓线路（无 hosts/doh/proxy/spider，仅保留 type 0/1 采集站）：{len(clean_entries)} 条 → `zhuiju-vod-clean-multi.json`",
         f"- 直播源：{len(lives)} 条 → `zhuiju-live.json`",
+        f"- 软件：{len(apps)} 款 → `apps.html` / `apps.json`（两仓库同名软件已对比版本，保留较新者）",
         "",
-        "## tvbox_config 探测结果",
+        "## 点播配置探测结果（tvbox_config + TVAPP 接口源，已去重）",
         "",
-        "| 名称 | URL | 结果 | 站点数 | jar/js/py/http | 风险字段 | 备注 |",
-        "|---|---|---|---|---|---|---|",
+        "| 名称 | 来源 | URL | 结果 | 站点数 | jar/js/py/http | 风险字段 | 备注 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
-    for name, url, kind, sites, ks, risky, note in vod_rows:
-        lines.append(f"| {name} | {url} | {kind} | {sites} | {ks} | {risky} | {note} |")
+    for name, url, kind, sites, ks, risky, note, src in vod_rows:
+        lines.append(f"| {name} | {src} | {url} | {kind} | {sites} | {ks} | {risky} | {note} |")
     lines += [
         "",
-        "## subscription 探测结果",
+        "## 直播源探测结果（subscription + TVAPP 直播源，已去重）",
         "",
-        "| 名称 | URL | 结果 | 备注 |",
-        "|---|---|---|---|",
+        "| 名称 | 来源 | URL | 结果 | 备注 |",
+        "|---|---|---|---|---|",
     ]
-    for name, url, kind, note in live_rows:
-        lines.append(f"| {name} | {url} | {kind} | {note} |")
+    for name, url, kind, note, src in live_rows:
+        lines.append(f"| {name} | {src} | {url} | {kind} | {note} |")
     if clean_rows:
         lines += [
             "",
@@ -611,7 +1103,7 @@ def main() -> int:
             lines.append(f"| {disp} | {url} | {kept} | {fname} | {note} |")
     (out_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # 7. landing page
+    # 8. landing page
     index_html = render_index(
         base=base,
         generated_at=now_iso(),
@@ -623,6 +1115,7 @@ def main() -> int:
         vod_rows=vod_rows,
         live_rows=live_rows,
         clean_rows=clean_rows,
+        app_count=len(apps),
     )
     (out_dir / "index.html").write_text(index_html, encoding="utf-8")
     log(f"[done] outputs in {out_dir}")

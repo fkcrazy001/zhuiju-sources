@@ -1,27 +1,33 @@
 # zhuiju-sources
 
-把 [laoma528/awesome-zhuiju-free](https://github.com/laoma528/awesome-zhuiju-free)（CC BY 4.0）里每天更新的
-TVBox 配置地址 / 直播源同步成 **WebHomeTV / FongMi** 可直接导入的配置，并部署到 **GitHub Pages**。
+把两个社区仓库的数据同步成 **WebHomeTV / FongMi** 可直接导入的配置 + 给小白看的软件下载页，并部署到 **GitHub Pages**：
+
+- [laoma528/awesome-zhuiju-free](https://github.com/laoma528/awesome-zhuiju-free)（CC BY 4.0）：TVBox 配置地址、直播源、软件条目
+- [youhunwl/TVAPP](https://github.com/youhunwl/TVAPP)（Apache-2.0）：接口源、直播源、软件一览表（含 APK 下载链接）
 
 **配置入口（首页）：<https://fkcrazy001.github.io/zhuiju-sources/>**
 
 ## 它做什么
 
 ```
-awesome-zhuiju-free/resources/resources.json
-        │  (每天 10:00 自动拉取)
-        ▼
-sync_sources.py  ── 筛选 tvbox_config / subscription 分类
-        │           下载每个配置、探测可用性、统计 jar/js/py/http 站点
-        │           清洗模式下剔除 hosts/doh/proxy/spider，只留 type 0/1 采集站
+awesome-zhuiju-free/resources/resources.json     youhunwl/TVAPP/README.md
+  (tvbox_config / subscription / player)          (应用表 + 接口源 + 直播源)
+        │  (每天 10:00 自动拉取)                          │
+        └──────────────────┬──────────────────────────────┘
+                           ▼
+sync_sources.py  ── 源：按规范化 URL 去重合并；TVAPP 收录但本机探测失败也保留（国内网络可能可访问）
+        │           软件：两仓库同名软件合并（别名归并），比较版本号保留较新的那个
+        │                开源软件优先展示；给每款软件配了小白说明
+        │           清洗模式：剔除 hosts/doh/proxy/spider，只留 type 0/1 采集站
         ▼
 out/
- ├─ index.html                     首页：三项配置入口 + 内嵌探测报告（站点数/风险字段/清洗明细）
- ├─ zhuiju-vod-multi.json         透传多仓（{"urls":[...]}，直接指向上游各配置）
+ ├─ index.html                     首页：① 这是干什么的 ② 下载软件入口 ③ 三个源的区别 + 内嵌探测报告
+ ├─ apps.html / apps.json          软件下载页：开源优先推荐 + 每款软件的小白说明与下载链接
+ ├─ zhuiju-vod-multi.json         透传多仓（{"urls":[...]}）
  ├─ zhuiju-vod-clean-multi.json   清洗多仓（指向同站点下的 clean/*.json）
  ├─ clean/*.json                  清洗后的单仓配置（无 hosts/doh/proxy/spider，仅 CMS 采集站）
  ├─ zhuiju-live.json              {"lives":[...]} 直播源配置
- └─ report.md                     探测报告（站点数、风险字段、清洗明细）
+ └─ report.md                     探测报告（站点数、来源、风险字段、清洗明细）
         │  GitHub Actions → artifact → deploy-pages
         ▼
 https://fkcrazy001.github.io/zhuiju-sources/
@@ -56,11 +62,25 @@ https://fkcrazy001.github.io/zhuiju-sources/
 
    | 用途 | 地址 |
    |---|---|
-   | 首页（三项入口 + 内嵌探测报告） | `https://fkcrazy001.github.io/zhuiju-sources/` |
+   | 首页（三步说明 + 三个源 + 内嵌探测报告） | `https://fkcrazy001.github.io/zhuiju-sources/` |
+   | 软件下载页（开源优先 + 小白说明） | `https://fkcrazy001.github.io/zhuiju-sources/apps.html` |
+   | 软件数据 JSON | `https://fkcrazy001.github.io/zhuiju-sources/apps.json` |
    | ① 透传（源最多，含 jar；配置里的 hosts/doh/proxy 会生效） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-multi.json` |
    | ② 清洗（无 hosts/doh/proxy/spider，仅 CMS 采集站，源较少） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-clean-multi.json` |
    | ③ 直播 | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-live.json` |
    | 探测报告 | `https://fkcrazy001.github.io/zhuiju-sources/report.md` |
+
+## 数据合并规则
+
+- **源去重**：URL 规范化（协议/域名小写、IDN 转 punycode、去默认端口、去末尾 `/`、修正 `https:/` 笔误）后去重；
+  TVAPP 里的地址**全部保留**，即使本机探测失败也会进 `zhuiju-vod-multi.json`（备注标「本机探测失败，仍保留，国内网络或可访问」）；
+  追剧指南的地址仍只保留探测通过（single/multi）的。
+- **软件合并**：按软件名去重（`FongMi 蜂蜜`/`FongMi影视`/`FongMi 影视` → `fongmi影视`，`羊壳 PeekPro` → `peekpro` 等别名归并），
+  同名软件比较版本号（取数字段比较），保留较新的那个作为主下载链接，另一个放进 `alt_urls`（页面显示「其他下载来源」）；
+  没版本的条目让位给有版本的条目。
+- **小白说明**：脚本里的 `APP_DESC` 字典按归一化软件名提供白话说明 + 标签（空壳·要填源 / 内置源·装完就能看 / 老电视专用 / 播放器），
+  没收录的软件回退到上游备注。
+- **开源优先**：软件页把源码开源（🟢/🟡）的影视盒子排到最前，其余按原仓库顺序。
 
 ## 两种输出模式
 
@@ -89,7 +109,8 @@ Settings → Pages → Custom domain 填好域名并配 DNS 后，到 **Settings
 
 - Pages 走 CDN，同步后生效有几分钟延迟（一般 <10 分钟）；免费账号软限制 1 GB 站点 / 100 GB 月流量 / ~10 次部署每小时，够用。
 - Pages 在国内一般比 `raw.githubusercontent.com` 稳，但不保证；被墙就绑自定义域名，或改用 `https://gh-proxy.com/<raw地址>` 方案。
-- 第三方配置源时活时死、版权风险高（上游自己标了 `copyright: high`）；上游数据为 CC BY 4.0，输出已在 `_meta` 和 `report.md` 里保留署名。
+- 第三方配置源时活时死、版权风险高（上游自己标了 `copyright: high`）；上游数据为 CC BY 4.0 / Apache-2.0，输出已在 `_meta`、页面和 `report.md` 里保留署名。
+- 软件页只整理原仓库的下载链接，不托管 APK；提示用户只从原仓库链接下载、不要付任何费用。
 - WebHomeTV 的 `urls` 多仓沿用 FongMi `VodConfig.parseDepot()` 逻辑：导入后每条线路展开为一条配置，第一条自动加载，其余在配置列表里切换。
 - 上游数据源本身每天有 Actions 做可用性检查；本仓库的探测来自 GitHub Actions runner（海外网络），
   你在国内电视上的实际连通性可能不同，以电视实测为准。
