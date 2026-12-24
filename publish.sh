@@ -2,8 +2,8 @@
 # 把本目录发布到你的 GitHub 仓库（首次推送 / 之后更新都可用）
 #
 # 用法:
-#   ./publish.sh git@github.com:<你的用户名>/<仓库名>.git
-#   ./publish.sh https://github.com/<你的用户名>/<仓库名>.git
+#   ./publish.sh https://github.com/fkcrazy001/zhuiju-sources.git
+#   ./publish.sh git@github.com:fkcrazy001/zhuiju-sources.git
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -49,7 +49,7 @@ jobs:
           echo "base URL: $base"
 
       - name: Sync sources
-        run: python3 sync_sources.py --out out --base-url "${{ steps.base.outputs.base }}"
+        run: python3 sync_sources.py --out out --base-url "${{ steps.base.outputs.base }}" --repo-url "https://github.com/${{ github.repository }}"
 
       - name: Add .nojekyll
         run: touch out/.nojekyll

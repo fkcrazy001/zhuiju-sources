@@ -3,6 +3,8 @@
 把 [laoma528/awesome-zhuiju-free](https://github.com/laoma528/awesome-zhuiju-free)（CC BY 4.0）里每天更新的
 TVBox 配置地址 / 直播源同步成 **WebHomeTV / FongMi** 可直接导入的配置，并部署到 **GitHub Pages**。
 
+**配置入口（首页）：<https://fkcrazy001.github.io/zhuiju-sources/>**
+
 ## 它做什么
 
 ```
@@ -14,6 +16,7 @@ sync_sources.py  ── 筛选 tvbox_config / subscription 分类
         │           清洗模式下剔除 hosts/doh/proxy/spider，只留 type 0/1 采集站
         ▼
 out/
+ ├─ index.html                     首页：展示三项配置的地址和用途
  ├─ zhuiju-vod-multi.json         透传多仓（{"urls":[...]}，直接指向上游各配置）
  ├─ zhuiju-vod-clean-multi.json   清洗多仓（指向同站点下的 clean/*.json）
  ├─ clean/*.json                  清洗后的单仓配置（无 hosts/doh/proxy/spider，仅 CMS 采集站）
@@ -21,7 +24,7 @@ out/
  └─ report.md                     探测报告（站点数、风险字段、清洗明细）
         │  GitHub Actions → artifact → deploy-pages
         ▼
-https://<user>.github.io/<repo>/...
+https://fkcrazy001.github.io/zhuiju-sources/
 ```
 
 ## 目录结构
@@ -41,22 +44,23 @@ https://<user>.github.io/<repo>/...
 
    ```bash
    cd /Users/admin/code/tvbox
-   ./publish.sh git@github.com:<你的用户名>/<仓库名>.git
-   # 或者用 https 地址： ./publish.sh https://github.com/<你的用户名>/<仓库名>.git
+   ./publish.sh https://github.com/fkcrazy001/zhuiju-sources.git
    ```
 
 3. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**。
    （不做这一步，deploy 会报 `Get Pages site failed`。）
 4. **Actions** → `Sync zhuiju sources & deploy Pages` → **Run workflow**。等它变绿，首版就上线了；
    之后每天北京时间 10:00 自动更新，push 到 main 也会触发。
-5. 电视 WebHomeTV 填配置地址（Actions 运行页会显示 Pages 根地址）：
+5. 打开首页，三项配置的地址和用途都在那里：
+   **https://fkcrazy001.github.io/zhuiju-sources/** ，或者直接把地址粘进 WebHomeTV：
 
    | 用途 | 地址 |
    |---|---|
-   | 透传（源多，含 jar；配置里的 hosts/doh/proxy 会生效） | `https://<user>.github.io/<repo>/zhuiju-vod-multi.json` |
-   | 清洗（无 hosts/doh/proxy/spider，仅 CMS 采集站，源较少） | `https://<user>.github.io/<repo>/zhuiju-vod-clean-multi.json` |
-   | 直播 | `https://<user>.github.io/<repo>/zhuiju-live.json` |
-   | 探测报告 | `https://<user>.github.io/<repo>/report.md` |
+   | 首页（三项入口说明） | `https://fkcrazy001.github.io/zhuiju-sources/` |
+   | ① 透传（源最多，含 jar；配置里的 hosts/doh/proxy 会生效） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-multi.json` |
+   | ② 清洗（无 hosts/doh/proxy/spider，仅 CMS 采集站，源较少） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-clean-multi.json` |
+   | ③ 直播 | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-live.json` |
+   | 探测报告 | `https://fkcrazy001.github.io/zhuiju-sources/report.md` |
 
 ## 两种输出模式
 

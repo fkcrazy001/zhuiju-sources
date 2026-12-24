@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import html
 import json
 import re
 import sys
@@ -251,6 +252,143 @@ def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "src"
 
 
+def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: int,
+                 clean_count: int, live_count: int, repo_url: str | None) -> str:
+    """Static landing page listing the three generated configs."""
+    e = html.escape
+    b = base.rstrip("/")
+    cards = [
+        {
+            "no": "①", "id": "u-vod", "title": "透传多仓", "badge": "源最多",
+            "desc": f"直接引用上游列出的 {vod_count} 条配置（单仓 + 多仓），线路最全。"
+                    "配置里自带的 hosts / doh / proxy 会被客户端应用，csp_ 站点会下载并运行第三方 spider jar"
+                    "（WebHomeTV 会先弹「远程依赖确认」）。",
+            "url": f"{b}/zhuiju-vod-multi.json",
+        },
+        {
+            "no": "②", "id": "u-clean", "title": "清洗多仓", "badge": "最安全",
+            "desc": f"脚本把每个源重新下载清洗：删掉 hosts / doh / proxy / rules / ads / headers / spider，"
+                    f"只保留 type 0/1 的苹果 CMS 采集站，共 {clean_count} 条线路。不执行任何第三方 jar，源比 ① 少。",
+            "url": f"{b}/zhuiju-vod-clean-multi.json",
+        },
+        {
+            "no": "③", "id": "u-live", "title": "直播源", "badge": "IPTV",
+            "desc": f"直播配置（{{\"lives\":[...]}}）：从上游 subscription 分类里探测可用的 m3u / txt 直播源，"
+                    f"共 {live_count} 条。填到 WebHomeTV 的直播配置里使用。",
+            "url": f"{b}/zhuiju-live.json",
+        },
+    ]
+    card_html = []
+    for c in cards:
+        card_html.append(f"""      <article class="card">
+        <div class="card-top"><h2><span class="no">{c["no"]}</span>{e(c["title"])}</h2><span class="badge">{e(c["badge"])}</span></div>
+        <p class="desc">{e(c["desc"])}</p>
+        <div class="url-row"><code id="{c["id"]}">{e(c["url"])}</code><button type="button" data-copy="{c["id"]}">复制</button></div>
+      </article>""")
+    extra_links = [
+        '<a href="zhuiju-vod-multi.json">透传 JSON</a>',
+        '<a href="zhuiju-vod-clean-multi.json">清洗 JSON</a>',
+        '<a href="zhuiju-live.json">直播 JSON</a>',
+        '<a href="report.md">探测报告 report.md</a>',
+    ]
+    if repo_url:
+        extra_links.append(f'<a href="{e(repo_url)}">源码仓库</a>')
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zhuiju-sources · WebHomeTV / FongMi 配置入口</title>
+<style>
+  :root {{ color-scheme: dark; }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; background: #0b1020; color: #e6e9f2;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.65; }}
+  main {{ max-width: 920px; margin: 0 auto; padding: 40px 20px 56px; }}
+  h1 {{ margin: 0 0 6px; font-size: 30px; letter-spacing: .5px; }}
+  .sub {{ margin: 0 0 8px; color: #9aa4c0; font-size: 15px; }}
+  .meta {{ margin: 0 0 28px; color: #6f7a99; font-size: 13px; }}
+  .meta a, a {{ color: #7fb4ff; text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+  .cards {{ display: grid; gap: 16px; }}
+  .card {{ background: #131a30; border: 1px solid #232d4d; border-radius: 14px; padding: 18px 20px; }}
+  .card-top {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; }}
+  .card h2 {{ margin: 0; font-size: 19px; }}
+  .no {{ color: #7fb4ff; margin-right: 8px; }}
+  .badge {{ font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #1d2a4d; color: #9ec1ff; white-space: nowrap; }}
+  .desc {{ margin: 10px 0 14px; color: #b9c2da; font-size: 14px; }}
+  .url-row {{ display: flex; gap: 8px; align-items: stretch; }}
+  .url-row code {{ flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: #0b1020;
+    border: 1px solid #2a3558; border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #cfe0ff; }}
+  .url-row button {{ background: #2f6fed; color: #fff; border: 0; border-radius: 8px; padding: 0 16px;
+    font-size: 14px; cursor: pointer; white-space: nowrap; }}
+  .url-row button:hover {{ background: #3f7efc; }}
+  .url-row button.done {{ background: #1f8f5f; }}
+  .how {{ margin-top: 30px; }}
+  .how h2 {{ font-size: 18px; margin: 0 0 8px; }}
+  .how ol {{ margin: 0 0 12px; padding-left: 22px; color: #b9c2da; font-size: 14px; }}
+  .how code {{ background: #131a30; padding: 1px 6px; border-radius: 5px; color: #cfe0ff; }}
+  .links {{ font-size: 13px; color: #6f7a99; }}
+  .links a {{ margin-right: 4px; }}
+  footer {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid #1c2440; color: #6f7a99; font-size: 12px; }}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>zhuiju-sources</h1>
+    <p class="sub">WebHomeTV / FongMi 用的追剧配置入口 · 每天自动同步并部署</p>
+    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} ·
+      数据来源 <a href="https://github.com/laoma528/awesome-zhuiju-free">awesome-zhuiju-free</a>（CC BY 4.0）</p>
+  </header>
+
+  <section class="cards">
+{chr(10).join(card_html)}
+  </section>
+
+  <section class="how">
+    <h2>怎么用</h2>
+    <ol>
+      <li>WebHomeTV 打开「配置」→「点播配置」→ 新增配置，名字随意，地址粘贴 ① 或 ②（点上面的「复制」）。</li>
+      <li>保存并加载后，<code>urls</code> 多仓会展开成一条条线路：第一条自动加载，其余在配置列表里切换。</li>
+      <li>直播：设置 → 直播配置 → 填 ③ 的地址。</li>
+    </ol>
+    <p class="links">原始文件：{' · '.join(extra_links)}</p>
+  </section>
+
+  <footer>
+    本页只做配置同步：不托管、不推荐任何影视内容；所有源均为第三方链接，时活时死，版权风险由使用者自行承担。每天北京时间 10:00 自动更新。
+  </footer>
+</main>
+<script>
+document.querySelectorAll("button[data-copy]").forEach(function (btn) {{
+  btn.addEventListener("click", function () {{
+    var text = document.getElementById(btn.dataset.copy).textContent;
+    function done() {{
+      btn.textContent = "已复制";
+      btn.classList.add("done");
+      setTimeout(function () {{ btn.textContent = "复制"; btn.classList.remove("done"); }}, 1500);
+    }}
+    if (navigator.clipboard && navigator.clipboard.writeText) {{
+      navigator.clipboard.writeText(text).then(done, fallback);
+    }} else {{
+      fallback();
+    }}
+    function fallback() {{
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try {{ document.execCommand("copy"); done(); }} finally {{ document.body.removeChild(ta); }}
+    }}
+  }});
+}});
+</script>
+</body>
+</html>
+"""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=None, help="resources.json URL (default: upstream raw, with mirrors fallback)")
@@ -258,7 +396,8 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=12.0)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--base-url", default=None,
-                    help="public base URL that serves <out>/clean/, used in zhuiju-vod-clean-multi.json")
+                    help="public base URL that serves <out>/ (used in configs and index.html)")
+    ap.add_argument("--repo-url", default=None, help="source repository URL shown on index.html")
     ap.add_argument("--no-probe", action="store_true", help="skip probing; trust upstream availability report only")
     args = ap.parse_args()
 
@@ -266,6 +405,7 @@ def main() -> int:
     clean_dir = out_dir / "clean"
     out_dir.mkdir(parents=True, exist_ok=True)
     clean_dir.mkdir(parents=True, exist_ok=True)
+    base = (args.base_url or "https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/<YOUR_REPO>/main/out").rstrip("/")
 
     # 1. load resources.json
     src_candidates = [args.src] if args.src else MIRRORS
@@ -336,7 +476,6 @@ def main() -> int:
                     clean_jobs.append((f"{r['name']}/{line['name']}", line["url"], f"{r['id']}-{i}-{slug(line['name'])}"))
         with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
             clean_results = list(ex.map(lambda j: (j, probe_config(j[1], args.timeout)), clean_jobs))
-        base = (args.base_url or "https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/<YOUR_REPO>/main/out").rstrip("/")
         for i, (job, pr) in enumerate(clean_results):
             disp, url, file_slug = job
             if pr["kind"] != "single":
@@ -405,6 +544,18 @@ def main() -> int:
         for disp, url, kept, fname, note in clean_report:
             lines.append(f"| {disp} | {url} | {kept} | {fname} | {note} |")
     (out_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # 7. landing page
+    index_html = render_index(
+        base=base,
+        generated_at=now_iso(),
+        upstream_updated_at=data.get("updated_at"),
+        vod_count=len(urls),
+        clean_count=len(clean_entries),
+        live_count=len(lives),
+        repo_url=args.repo_url,
+    )
+    (out_dir / "index.html").write_text(index_html, encoding="utf-8")
     log(f"[done] outputs in {out_dir}")
     return 0
 
