@@ -1,0 +1,64 @@
+name: Sync zhuiju sources & deploy Pages
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 每天 10:00 (Asia/Shanghai)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compute Pages base URL
+        id: base
+        env:
+          PAGES_BASE_URL: ${{ vars.PAGES_BASE_URL }}
+        run: |
+          base="$PAGES_BASE_URL"
+          if [ -z "$base" ]; then
+            owner="${{ github.repository_owner }}"
+            repo="${{ github.event.repository.name }}"
+            if [ "$repo" = "${owner}.github.io" ]; then
+              base="https://${owner}.github.io"
+            else
+              base="https://${owner}.github.io/${repo}"
+            fi
+          fi
+          base="${base%/}"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "base URL: $base"
+
+      - name: Sync sources
+        run: python3 sync_sources.py --out out --base-url "${{ steps.base.outputs.base }}"
+
+      - name: Add .nojekyll
+        run: touch out/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
