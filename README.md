@@ -27,6 +27,7 @@ out/
  ├─ zhuiju-vod-clean-multi.json   清洗多仓（指向同站点下的 clean/*.json）
  ├─ clean/*.json                  清洗后的单仓配置（无 hosts/doh/proxy/spider，仅 CMS 采集站）
  ├─ zhuiju-live.json              {"lives":[...]} 直播源配置
+ ├─ apk/*.apk                     本站托管的开源推荐软件 APK（仅部署时下载到 artifact，不进 git）
  ├─ report.html                   探测报告页（点首页「查看探测报告 →」跳转）
  └─ report.md                     探测报告原始 Markdown
         │  GitHub Actions → artifact → deploy-pages
@@ -91,6 +92,29 @@ https://fkcrazy001.github.io/zhuiju-sources/
 | 透传 | `urls` 直接指向上游列出的各配置地址；原配置里的 `hosts/doh/proxy/spider` 原样生效（WebHomeTV 在加载远程 jar 前会弹「远程依赖确认」） |
 | 清洗 | 脚本下载每个配置，删掉 `hosts/doh/proxy/rules/ads/headers/spider/lives`，站点只保留 `type: 0/1`（纯 HTTP 苹果 CMS 采集站），再放到 `clean/` 托管。**完全不执行第三方 jar**，代价是大量 `csp_` 站点被剔除 |
 
+## APK 镜像（只镜像开源推荐，部署时默认开启）
+
+workflow 传 `--mirror-apk` 后，`sync_sources.py` 会把「优先推荐 · 开源软件」里能从上游仓库自动拿到的 APK 下载到 `out/apk/`，
+并把软件页对应卡片的按钮改成站内链接（带「本站下载」标记，点击直接下载，不再跳 GitHub）：
+
+| 软件 | 镜像的文件 | 约大小 |
+|---|---|---|
+| TVBox（白壳 / 黑壳） | 黑壳 arm64 / armeabi java、白壳 java / java32（4 个） | 106 MB |
+| FongMi影视 | 仓库内 v5.6.3 电视版 64位 / 32位（最新 5.9.8 只在网盘，拿不到） | 172 MB |
+| XMBOX | 电视版 64位 / 32位（leanback-arm64_v8a / v7a） | 72 MB |
+| 猫窝Meow | GitHub 最新 Release 的 `MeowTV_02_tv_*.apk` | ~30 MB |
+
+合计约 380 MB，在 GitHub Pages 1 GB 站点软上限内；每月 100 GB 流量软上限，30 MB 的 APK 约能下 3000 次。
+
+为什么不全部镜像：影视+播放器全量约 1.6 GB，会超 Pages 1 GB 上限；FongMi 5.9.8、WebHomeTV、PeekPro 等最新版只放在夸克/UC 网盘，
+Actions 自动拿不到；内置源/魔改类 APK 搬进自己仓库分发等于你成为分发者，版权/DMCA 风险更高。所以其余软件保持原仓库链接，
+按钮文字为「去原仓库下载」。
+
+- APK 只在每次部署的 Pages artifact 里，**不提交进 git**（`out/` 已忽略），仓库体积不会膨胀。
+- 修改镜像名单：编辑 `sync_sources.py` 里的 `MIRROR_PLAN`（按软件 `key`，支持正则挑文件 / GitHub Release 资产正则）；体积上限用 `--mirror-max-mb`。
+- Actions 里通过 `GITHUB_TOKEN` 调 GitHub API 列目录/查 Release，避免匿名限流；本地不带 `--mirror-apk` 运行时不会下载 APK，链接仍指向上游。
+- 本地调试镜像可加 `--mirror-tree tree.json`（`{repo: [{path,size}]}`）绕过 API 列目录。
+
 ## 本地运行 / 局域网调试
 
 ```bash
@@ -112,7 +136,7 @@ Settings → Pages → Custom domain 填好域名并配 DNS 后，到 **Settings
 - Pages 走 CDN，同步后生效有几分钟延迟（一般 <10 分钟）；免费账号软限制 1 GB 站点 / 100 GB 月流量 / ~10 次部署每小时，够用。
 - Pages 在国内一般比 `raw.githubusercontent.com` 稳，但不保证；被墙就绑自定义域名，或改用 `https://gh-proxy.com/<raw地址>` 方案。
 - 第三方配置源时活时死、版权风险高（上游自己标了 `copyright: high`）；上游数据为 CC BY 4.0 / Apache-2.0，输出已在 `_meta`、页面和 `report.md` 里保留署名。
-- 软件页只整理原仓库的下载链接，不托管 APK；提示用户只从原仓库链接下载、不要付任何费用。
+- 软件页下载链接：开源推荐软件由本站托管镜像（见上节），其余仍为原仓库/网盘链接；都提示用户不要向任何软件付费。
 - WebHomeTV 的 `urls` 多仓沿用 FongMi `VodConfig.parseDepot()` 逻辑：导入后每条线路展开为一条配置，第一条自动加载，其余在配置列表里切换。
 - 上游数据源本身每天有 Actions 做可用性检查；本仓库的探测来自 GitHub Actions runner（海外网络），
   你在国内电视上的实际连通性可能不同，以电视实测为准。

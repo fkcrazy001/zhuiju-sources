@@ -25,7 +25,9 @@ import concurrent.futures
 import datetime as dt
 import html
 import json
+import os
 import re
+import shutil
 import sys
 import urllib.error
 import urllib.parse
@@ -275,7 +277,7 @@ APP_DESC = {
     # ---- 影视盒子（空壳，需要自己填源）----
     "tvbox(白壳/黑壳)": {"desc": "最基础的空壳盒子：装好是空的，要自己填源地址。完全开源、没有广告，首页那三个源就是给它这类软件用的。白壳轻量、黑壳功能多，任选一个。", "tag": "空壳 · 要填源"},
     "webhometv": {"desc": "FongMi 的改进版，开源。可以把首页换成漂亮网页（比如首页推荐的追剧网页），手机和电视的配置还能同步。功能多，要自己填源。", "tag": "空壳 · 要填源"},
-    "fongmi影视": {"desc": "圈里最有名的“蜂蜜影视”，部分开源。播放流畅，支持弹幕、直播、投屏，电视版和手机版都有。是空壳，要自己填源。", "tag": "空壳 · 要填源"},
+    "fongmi影视": {"desc": "圈里最有名的“蜂蜜影视”，部分开源。播放流畅，支持弹幕、直播、投屏，电视版和手机版都有。是空壳，要自己填源。本站直接下载的是仓库内的 v5.6.3 电视版；最新的 5.9.8 只在网盘，见「其他下载来源」。", "tag": "空壳 · 要填源"},
     "影视仓": {"desc": "老牌空壳盒子，用遥控器操作很顺手，支持“多仓”（一次配很多线路）。闭源；要自己填源；需要安卓 6.0 以上。", "tag": "空壳 · 要填源"},
     "影视仓v3": {"desc": "影视仓的老电视专用版，安卓 4.4 以下的老电视、老盒子装这个。要自己填源。", "tag": "老电视专用 · 要填源"},
     "新五岳影视tv": {"desc": "装完不用设置，内置海量片源，可看直播，4K 不用扫码，只有电视版。", "tag": "内置源 · 装完就能看"},
@@ -504,6 +506,154 @@ def collect_apps(tvapp_apps: list, zhuiju_resources: list) -> list:
     return apps
 
 
+
+# ---------------------------------------------------------------- APK mirroring
+
+# 部署时把这些开源推荐软件的 APK 下载到 out/apk/ 并改为本站下载链接（GitHub Pages 托管）。
+# 只镜像「优先推荐 · 开源软件」里能在上游仓库内自动拿到的文件；其余软件保持原链接。
+# 注意 GitHub Pages 站点软上限 1GB，这里的总量控制在 400MB 左右。
+MIRROR_PLAN = {
+    "tvbox(白壳/黑壳)": {
+        "repo": "youhunwl/TVAPP",
+        "picks": [
+            {"pattern": r"^TVBox/TVBox_takagen99_\d+-\d+-arm64-generic-java\.apk$", "label": "黑壳 · 电视 64位"},
+            {"pattern": r"^TVBox/TVBox_takagen99_\d+-\d+-armeabi-generic-java\.apk$", "label": "黑壳 · 电视 32位（老电视）"},
+            {"pattern": r"^TVBox/TVBox_q215613905_\d+-\d+-java\.apk$", "label": "白壳 · 通用（32/64位）"},
+            {"pattern": r"^TVBox/TVBox_q215613905_\d+-\d+-java32\.apk$", "label": "白壳 · 32位"},
+        ],
+    },
+    "xmbox": {
+        "repo": "youhunwl/TVAPP",
+        "picks": [
+            {"pattern": r"^影视/XMBOX/leanback-arm64_v8a\.apk$", "label": "电视版 64位"},
+            {"pattern": r"^影视/XMBOX/leanback-arm64_v7a\.apk$", "label": "电视版 32位（老电视）"},
+        ],
+    },
+    "fongmi影视": {
+        "repo": "youhunwl/TVAPP",
+        "picks": [
+            {"pattern": r"^影视/FongMi影视/(?P<ver>\d+(?:\.\d+)+)/FM影视TV端-64位.*\.apk$", "label": "电视版 64位（v{ver}）"},
+            {"pattern": r"^影视/FongMi影视/(?P<ver>\d+(?:\.\d+)+)/FM影视TV端-32位.*\.apk$", "label": "电视版 32位（老电视，v{ver}）"},
+        ],
+    },
+    "猫窝meow": {
+        "release": "upchr/meow",
+        "asset_pattern": r"^MeowTV_02_tv_\d+(?:\.\d+)+\.apk$",
+        "label": "电视版 {tag}",
+    },
+}
+
+
+def fmt_size(n: int) -> str:
+    n = int(n or 0)
+    return f"{n / 1048576:.0f} MB" if n >= 1048576 else f"{max(n, 0) / 1024:.0f} KB"
+
+
+def gh_headers() -> dict:
+    h = {"User-Agent": "zhuiju-sources-sync", "Accept": "application/vnd.github+json"}
+    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if tok:
+        h["Authorization"] = "Bearer " + tok
+    return h
+
+
+def gh_json(url: str, timeout: float = 40):
+    req = urllib.request.Request(url, headers=gh_headers())
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def mirror_tree(repo: str, override: dict | None) -> list:
+    """List blobs (path, size) of a repo's main branch via GitHub API (or a local override for testing)."""
+    if override and repo in override:
+        return override[repo]
+    data = gh_json(f"https://api.github.com/repos/{repo}/git/trees/main?recursive=1")
+    return [{"path": e["path"], "size": int(e.get("size") or 0)} for e in data.get("tree", []) if e.get("type") == "blob"]
+
+
+def download_file(url: str, dest: Path, timeout: float = 240) -> int:
+    req = urllib.request.Request(ascii_host(url), headers={"User-Agent": UA})
+    tmp = str(dest) + ".part"
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, 1024 * 256)
+    os.replace(tmp, dest)
+    return dest.stat().st_size
+
+
+def mirror_apps(apps: list, out_dir: Path, base: str, budget_bytes: int, tree_override: dict | None = None) -> int:
+    """Download APKs listed in MIRROR_PLAN into out/apk/ and point those apps at the local copy."""
+    apk_dir = out_dir / "apk"
+    apk_dir.mkdir(parents=True, exist_ok=True)
+    base = base.rstrip("/")
+    used = 0
+    trees: dict[str, list] = {}
+    rel_cache: dict[str, dict] = {}
+    for app in apps:
+        plan = MIRROR_PLAN.get(app.get("key"))
+        if not plan:
+            continue
+        downloads = []
+        try:
+            if "release" in plan:
+                repo = plan["release"]
+                if repo not in rel_cache:
+                    rel_cache[repo] = gh_json(f"https://api.github.com/repos/{repo}/releases/latest")
+                rel = rel_cache[repo]
+                tag = re.sub(r"^(?:release[-_]|v)", "", strip_md(rel.get("tag_name") or ""))
+                for asset in rel.get("assets") or []:
+                    if not re.search(plan["asset_pattern"], asset.get("name") or ""):
+                        continue
+                    size = int(asset.get("size") or 0)
+                    if size and used + size > budget_bytes:
+                        log(f"[mirror] budget exceeded, skip {app['name']} {asset.get('name')}")
+                        continue
+                    fname = re.sub(r'[\\/:*?"<>|]', "-", asset["name"])
+                    n = download_file(asset["browser_download_url"], apk_dir / fname)
+                    used += n
+                    downloads.append({"label": plan["label"].format(tag=tag), "url": f"{base}/apk/{urllib.parse.quote(fname)}",
+                                      "size": n, "file": fname})
+                    break
+            else:
+                repo = plan["repo"]
+                if repo not in trees:
+                    trees[repo] = mirror_tree(repo, tree_override)
+                for pick in plan["picks"]:
+                    rx = re.compile(pick["pattern"])
+                    matches = []
+                    for e in trees[repo]:
+                        m = rx.match(e["path"])
+                        if m:
+                            matches.append((version_key(m.groupdict().get("ver", "")), e, m.groupdict()))
+                    if not matches:
+                        continue
+                    matches.sort(key=lambda x: x[0], reverse=True)
+                    _, entry, gd = matches[0]
+                    path, size = entry["path"], int(entry.get("size") or 0)
+                    if size and used + size > budget_bytes:
+                        log(f"[mirror] budget exceeded, skip {app['name']} {path}")
+                        continue
+                    fname = re.sub(r'[\\/:*?"<>|]', "-", os.path.basename(path))
+                    url = f"https://raw.githubusercontent.com/{repo}/main/" + urllib.parse.quote(path)
+                    n = download_file(url, apk_dir / fname)
+                    used += n
+                    downloads.append({"label": pick["label"].format(**gd), "url": f"{base}/apk/{urllib.parse.quote(fname)}",
+                                      "size": n, "file": fname})
+        except Exception as ex:
+            log(f"[mirror] {app['name']} failed: {type(ex).__name__}: {str(ex)[:80]}")
+        if downloads:
+            app["downloads"] = downloads
+            app["mirrored"] = True
+            if app.get("url") and app["url"] not in [d["url"] for d in downloads]:
+                alts = list(app.get("alt_urls") or [])
+                if app["url"] not in alts:
+                    alts.insert(0, app["url"])
+                app["alt_urls"] = alts
+                app["url"] = downloads[0]["url"]
+            log("[mirror] {}: {}".format(app["name"], ", ".join(f"{d['file']} ({fmt_size(d['size'])})" for d in downloads)))
+    log(f"[mirror] total {used / 1048576:.0f} MB in {apk_dir}")
+    return used
+
+
 BASE_CSS = """
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -543,6 +693,9 @@ BASE_CSS = """
     font-size: 14px; cursor: pointer; white-space: nowrap; }
   .url-row button:hover { background: #3f7efc; }
   .url-row button.done { background: #1f8f5f; }
+  .dl-sm { display: inline-block; font-size: 13px; color: #9ec1ff; border: 1px solid #2a3558; border-radius: 8px;
+    padding: 6px 12px; white-space: nowrap; }
+  .dl-sm:hover { background: #1b2545; text-decoration: none; }
   .how { margin-top: 30px; }
   .how h2 { font-size: 18px; margin: 0 0 8px; }
   .how ol { margin: 0 0 12px; padding-left: 22px; color: #b9c2da; font-size: 14px; }
@@ -808,8 +961,18 @@ def render_apps(base: str, generated_at: str, apps: list, extra_apps: list,
         if a.get("alt_urls"):
             alt = '<span class="alt">其他下载来源：' + " · ".join(
                 f'<a href="{e(u)}">链接 {i + 1}</a>' for i, u in enumerate(a["alt_urls"][:3])) + "</span>"
-        dl = (f'<a class="dl" href="{e(a["url"])}" target="_blank" rel="noopener">下载 / 查看 →</a>'
-              if a.get("url") else '<span class="alt">暂无下载链接</span>')
+        dls = a.get("downloads") or []
+        if dls:
+            badges.insert(0, '<span class="tag good">本站下载</span>')
+            primary = dls[0]
+            dl = (f'<a class="dl" href="{e(primary["url"])}" download="{e(primary.get("file") or "")}">'
+                  f'下载 {e(primary["label"])}（{fmt_size(primary.get("size", 0))}）→</a>')
+            for d in dls[1:]:
+                dl += (f'<a class="dl-sm" href="{e(d["url"])}" download="{e(d.get("file") or "")}">'
+                       f'{e(d["label"])} · {fmt_size(d.get("size", 0))}</a>')
+        else:
+            dl = (f'<a class="dl" href="{e(a["url"])}" target="_blank" rel="noopener">去原仓库下载 →</a>'
+                  if a.get("url") else '<span class="alt">暂无下载链接</span>')
         return (
             '      <article class="app">\n'
             f'        <div class="app-head"><h3>{e(a["name"])}</h3>{ver}</div>\n'
@@ -864,6 +1027,7 @@ def render_apps(base: str, generated_at: str, apps: list, extra_apps: list,
   <section class="guide">
     <h2>30 秒看懂怎么选</h2>
     <ul>
+      <li><b>下载说明</b>：带「<span class="tag good">本站下载</span>」标记的是本站托管的 APK，点按钮直接下载、不跳转；其他软件点「去原仓库下载」会打开 GitHub 或网盘（国内可能打不开）。</li>
       <li><b>想干净、安全</b>：选下面「优先推荐 · 开源软件」里的（TVBox、WebHomeTV、FongMi影视）。它们是空壳，装好后回首页复制 <b>①或②的源地址</b>（新手建议先试 ② 清洗源）填进「配置地址」就行。</li>
       <li><b>想装上就能看、不想填源</b>：选标着「内置源 · 装完就能看」的（小苹果影视、月光宝盒、欧歌影视…）。片源由软件作者维护，可能失效，也可能弹广告。</li>
       <li><b>老电视 / 老盒子（安卓 4.4 以下）</b>：找标着「老电视专用」的版本。</li>
@@ -926,6 +1090,10 @@ def main() -> int:
                     help="public base URL that serves <out>/ (used in configs and index.html)")
     ap.add_argument("--repo-url", default=None, help="source repository URL shown on index.html")
     ap.add_argument("--no-probe", action="store_true", help="skip probing; trust upstream availability report only")
+    ap.add_argument("--mirror-apk", action="store_true",
+                    help="download the open-source recommended APKs into <out>/apk and serve them from this site (Pages)")
+    ap.add_argument("--mirror-max-mb", type=float, default=900.0, help="size budget for mirrored APKs (default 900 MB)")
+    ap.add_argument("--mirror-tree", default=None, help="JSON file mapping repo -> [{path,size}] to bypass GitHub API (testing)")
     args = ap.parse_args()
 
     out_dir = Path(args.out).resolve()
@@ -1091,13 +1259,24 @@ def main() -> int:
 
     # 6. apps
     apps = collect_apps(tvapp["apps"], resources)
+    if args.mirror_apk:
+        override = None
+        if args.mirror_tree:
+            try:
+                override = json.loads(Path(args.mirror_tree).read_text(encoding="utf-8"))
+            except Exception as ex:
+                log(f"[mirror] bad --mirror-tree: {ex}")
+        try:
+            mirror_apps(apps, out_dir, base, int(args.mirror_max_mb * 1024 * 1024), override)
+        except Exception as ex:
+            log(f"[mirror] skipped: {type(ex).__name__}: {ex}")
     extra_apps = [
         {"name": r["name"], "url": r["url"], "summary": r.get("summary_short") or r.get("summary") or ""}
         for r in resources if r.get("category") == "video_app"
     ]
     apps_payload = dict(attribution)
     apps_payload["apps"] = [
-        {k: a.get(k) for k in ("name", "version", "url", "alt_urls", "category", "open_source", "status", "tag", "desc", "sources")}
+        {k: a.get(k) for k in ("name", "version", "url", "alt_urls", "category", "open_source", "status", "tag", "desc", "sources", "mirrored", "downloads")}
         for a in apps
     ]
     (out_dir / "apps.json").write_text(json.dumps(apps_payload, ensure_ascii=False, indent=2), encoding="utf-8")
