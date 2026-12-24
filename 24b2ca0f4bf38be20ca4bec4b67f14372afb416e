@@ -1,0 +1,37 @@
+sync_sources.py
+  9cdc8fea0bb942a7 256-259,262-303,378-392,416,419,569-576,591-592,600-602,610,623-625
+README.md
+  9cdc8fea0bb942a7 19,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "24b2ca0f4bf38be20ca4bec4b67f14372afb416e",
+  "prompts": {
+    "9cdc8fea0bb942a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "226c7bea-5925-469f-86d6-04e3d6245873",
+        "model": "deepseek-flash"
+      },
+      "human_author": "Panda Jiang",
+      "messages": [],
+      "total_additions": 83,
+      "total_deletions": 14,
+      "accepted_lines": 83,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "README.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "sync_sources.py": {
+          "additions": 81,
+          "deletions": 12,
+          "accepted_lines": 81
+        }
+      }
+    }
+  }
+}
