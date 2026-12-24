@@ -550,6 +550,9 @@ BASE_CSS = """
   .links { font-size: 13px; color: #6f7a99; }
   .links a { margin-right: 4px; }
   .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+  .star-btn { display: inline-flex; align-items: center; gap: 6px; background: #1d2a4d; border: 1px solid #2a3a66;
+    color: #ffd479; padding: 6px 14px; border-radius: 999px; font-size: 14px; }
+  .star-btn:hover { background: #26365f; text-decoration: none; }
   .report { margin-top: 34px; }
   .report h2 { font-size: 18px; margin: 0 0 4px; }
   .report h3 { font-size: 15px; margin: 22px 0 8px; color: #cfd6ea; }
@@ -665,6 +668,8 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
     ]
     if repo_url:
         extra_links.append(f'<a href="{e(repo_url)}">源码仓库</a>')
+    star_html = (f'<p style="margin:0 0 22px"><a class="star-btn" href="{e(repo_url)}" target="_blank" rel="noopener">⭐ 点个 Star 支持一下</a></p>'
+                 if repo_url else "")
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -681,6 +686,7 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
     <p class="sub">在电视上装个软件，填一个视频源地址，就能免费看很多高清电影、电视剧和直播</p>
     <p class="meta">生成于 {e(generated_at)} · 数据来源 <a href="{ZHUJU_REPO}">awesome-zhuiju-free</a>（CC BY 4.0）、
       <a href="{TVAPP_REPO}">TVAPP</a>（Apache-2.0）· 上游 updated_at={e(str(upstream_updated_at or "unknown"))}</p>
+    {star_html}
   </header>
 
   <section class="block" id="what">
@@ -721,9 +727,11 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
 
 def render_report(generated_at: str, upstream_updated_at, vod_count: int, clean_count: int,
                   live_count: int, app_count: int, vod_rows: list, live_rows: list,
-                  clean_rows: list) -> str:
+                  clean_rows: list, repo_url: str | None = None) -> str:
     """Standalone probe-report page."""
     e = html.escape
+    star_html = (f'<p style="margin:12px 0 0"><a class="star-btn" href="{e(repo_url)}" target="_blank" rel="noopener">⭐ 点个 Star 支持一下</a></p>'
+                 if repo_url else "")
 
     vod_html_rows = []
     for name, url, kind, sites, ks, risky, note, src in (vod_rows or []):
@@ -760,6 +768,7 @@ def render_report(generated_at: str, upstream_updated_at, vod_count: int, clean_
       可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条 · 软件 {app_count} 款</p>
     <p class="meta">来源：<a href="{ZHUJU_REPO}">awesome-zhuiju-free</a>（CC BY 4.0）、<a href="{TVAPP_REPO}">TVAPP</a>（Apache-2.0）·
       原始文本：<a href="report.md">report.md</a></p>
+    {star_html}
   </header>
 
   <section class="report" id="report">
@@ -830,6 +839,8 @@ def render_apps(base: str, generated_at: str, apps: list, extra_apps: list,
             f'<tr><td>{e(x["name"])}</td><td class="note">{e(x.get("summary") or "")}</td>'
             f'<td><a href="{e(x["url"])}" target="_blank" rel="noopener">查看 →</a></td></tr>')
     extra_table = _table(["名称", "说明", "链接"], extra_rows) if extra_rows else ""
+    star_html = (f'<p style="margin:12px 0 0"><a class="star-btn" href="{e(repo_url)}" target="_blank" rel="noopener">⭐ 点个 Star 支持一下</a></p>'
+                 if repo_url else "")
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -847,6 +858,7 @@ def render_apps(base: str, generated_at: str, apps: list, extra_apps: list,
     <p class="sub">挑一个装到电视上，再回首页复制一个「视频源」地址填进去就能看片</p>
     <p class="meta">共 {app_count} 款 · 整理自 <a href="{TVAPP_REPO}">youhunwl/TVAPP</a> 与 <a href="{ZHUJU_REPO}">awesome-zhuiju-free</a> ·
       同名软件已对比版本并保留较新的那个 · 生成于 {e(generated_at)}</p>
+    {star_html}
   </header>
 
   <section class="guide">
@@ -1145,6 +1157,7 @@ def main() -> int:
         vod_rows=vod_rows,
         live_rows=live_rows,
         clean_rows=clean_rows,
+        repo_url=args.repo_url,
     )
     (out_dir / "report.html").write_text(report_html, encoding="utf-8")
 
