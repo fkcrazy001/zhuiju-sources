@@ -1,0 +1,51 @@
+.github/workflows/sync-sources.yml
+  9cdc8fea0bb942a7 52
+sync_sources.py
+  9cdc8fea0bb942a7 22,255-391,399-400,408,547-558
+README.md
+  9cdc8fea0bb942a7 6-7,19,27,47,54-55,59-63
+publish.sh
+  9cdc8fea0bb942a7 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "e5224fcb8aa2876a55223b0adae5640899f25054",
+  "prompts": {
+    "9cdc8fea0bb942a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "226c7bea-5925-469f-86d6-04e3d6245873",
+        "model": "deepseek-flash"
+      },
+      "human_author": "Panda Jiang",
+      "messages": [],
+      "total_additions": 168,
+      "total_deletions": 13,
+      "accepted_lines": 168,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "publish.sh": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        ".github/workflows/sync-sources.yml": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "sync_sources.py": {
+          "additions": 153,
+          "deletions": 2,
+          "accepted_lines": 153
+        },
+        "README.md": {
+          "additions": 12,
+          "deletions": 8,
+          "accepted_lines": 12
+        }
+      }
+    }
+  }
+}
