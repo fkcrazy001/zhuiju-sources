@@ -16,7 +16,7 @@ sync_sources.py  ── 筛选 tvbox_config / subscription 分类
         │           清洗模式下剔除 hosts/doh/proxy/spider，只留 type 0/1 采集站
         ▼
 out/
- ├─ index.html                     首页：展示三项配置的地址和用途
+ ├─ index.html                     首页：三项配置入口 + 内嵌探测报告（站点数/风险字段/清洗明细）
  ├─ zhuiju-vod-multi.json         透传多仓（{"urls":[...]}，直接指向上游各配置）
  ├─ zhuiju-vod-clean-multi.json   清洗多仓（指向同站点下的 clean/*.json）
  ├─ clean/*.json                  清洗后的单仓配置（无 hosts/doh/proxy/spider，仅 CMS 采集站）
@@ -56,7 +56,7 @@ https://fkcrazy001.github.io/zhuiju-sources/
 
    | 用途 | 地址 |
    |---|---|
-   | 首页（三项入口说明） | `https://fkcrazy001.github.io/zhuiju-sources/` |
+   | 首页（三项入口 + 内嵌探测报告） | `https://fkcrazy001.github.io/zhuiju-sources/` |
    | ① 透传（源最多，含 jar；配置里的 hosts/doh/proxy 会生效） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-multi.json` |
    | ② 清洗（无 hosts/doh/proxy/spider，仅 CMS 采集站，源较少） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-clean-multi.json` |
    | ③ 直播 | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-live.json` |

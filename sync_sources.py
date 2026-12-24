@@ -253,10 +253,54 @@ def slug(s: str) -> str:
 
 
 def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: int,
-                 clean_count: int, live_count: int, repo_url: str | None) -> str:
-    """Static landing page listing the three generated configs."""
+                 clean_count: int, live_count: int, repo_url: str | None,
+                 vod_rows: list | None = None, live_rows: list | None = None,
+                 clean_rows: list | None = None) -> str:
+    """Static landing page listing the three generated configs + embedded probe report."""
     e = html.escape
     b = base.rstrip("/")
+
+    def kind_badge(kind: str) -> str:
+        cls = "ok" if kind in ("single", "multi", "live") else "bad"
+        return f'<span class="kind {cls}">{e(str(kind))}</span>'
+
+    def table(headers: list[str], rows: list[str]) -> str:
+        th = "".join(f"<th>{e(h)}</th>" for h in headers)
+        return f'<div class="table-wrap"><table><thead><tr>{th}</tr></thead><tbody>\n' + "\n".join(rows) + "\n</tbody></table></div>"
+
+    vod_html_rows = []
+    for name, url, kind, sites, ks, risky, note in (vod_rows or []):
+        vod_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{kind_badge(kind)}</td>'
+            f'<td class="num">{e(str(sites))}</td><td class="mono">{e(ks)}</td>'
+            f'<td class="mono">{e(risky)}</td><td class="note">{e(note)}</td></tr>'
+        )
+    live_html_rows = []
+    for name, url, kind, note in (live_rows or []):
+        live_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{kind_badge(kind)}</td>'
+            f'<td class="note">{e(note)}</td></tr>'
+        )
+    clean_html_rows = []
+    for disp, url, kept, fname, note in (clean_rows or []):
+        out = f'<a href="clean/{e(fname)}">{e(fname)}</a>' if fname not in ("-", "") else "-"
+        clean_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(disp))}</td><td class="num">{e(str(kept))}</td>'
+            f'<td class="mono">{out}</td><td class="note">{e(str(note))}</td></tr>'
+        )
+    report_html = "\n".join([
+        '  <section class="report" id="report">',
+        '    <h2>探测报告</h2>',
+        f'    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} · '
+        f'可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条</p>',
+        '    <h3>点播配置探测（tvbox_config）</h3>',
+        table(["名称", "结果", "站点数", "jar/js/py/http", "风险字段", "备注"], vod_html_rows),
+        '    <h3>直播源探测（subscription）</h3>',
+        table(["名称", "结果", "备注"], live_html_rows),
+        '    <h3>清洗明细（clean/）</h3>',
+        table(["名称", "保留站点数", "输出文件", "备注"], clean_html_rows),
+        '  </section>',
+    ])
     cards = [
         {
             "no": "①", "id": "u-vod", "title": "透传多仓", "badge": "源最多",
@@ -331,6 +375,21 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
   .how code {{ background: #131a30; padding: 1px 6px; border-radius: 5px; color: #cfe0ff; }}
   .links {{ font-size: 13px; color: #6f7a99; }}
   .links a {{ margin-right: 4px; }}
+  .report {{ margin-top: 34px; }}
+  .report h2 {{ font-size: 18px; margin: 0 0 4px; }}
+  .report h3 {{ font-size: 15px; margin: 22px 0 8px; color: #cfd6ea; }}
+  .report .meta {{ margin: 0 0 6px; }}
+  .table-wrap {{ overflow-x: auto; border: 1px solid #232d4d; border-radius: 10px; background: #131a30; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+  th, td {{ padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #1c2440; }}
+  th {{ color: #9aa4c0; font-weight: 600; white-space: nowrap; background: #10162b; }}
+  tr:last-child td {{ border-bottom: 0; }}
+  td.num {{ text-align: right; white-space: nowrap; }}
+  td.mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #a9b6d6; white-space: nowrap; }}
+  td.note {{ color: #9aa4c0; }}
+  .kind {{ font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }}
+  .kind.ok {{ background: #123a2a; color: #7ee2b0; }}
+  .kind.bad {{ background: #3a1a1e; color: #ff9aa5; }}
   footer {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid #1c2440; color: #6f7a99; font-size: 12px; }}
 </style>
 </head>
@@ -354,8 +413,10 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
       <li>保存并加载后，<code>urls</code> 多仓会展开成一条条线路：第一条自动加载，其余在配置列表里切换。</li>
       <li>直播：设置 → 直播配置 → 填 ③ 的地址。</li>
     </ol>
-    <p class="links">原始文件：{' · '.join(extra_links)}</p>
+    <p class="links">原始文件：{' · '.join(extra_links)} · <a href="#report">查看下方探测报告 ↓</a></p>
   </section>
+
+{report_html}
 
   <footer>
     本页只做配置同步：不托管、不推荐任何影视内容；所有源均为第三方链接，时活时死，版权风险由使用者自行承担。每天北京时间 10:00 自动更新。
@@ -505,6 +566,14 @@ def main() -> int:
         (out_dir / "zhuiju-vod-clean-multi.json").write_text(json.dumps(clean_multi, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # 6. report
+    vod_rows = []
+    for r, pr in results:
+        kinds = pr.get("api_kinds")
+        ks = f"{kinds['jar']}/{kinds['js']}/{kinds['py']}/{kinds['http']}" if kinds else "-"
+        risky = ",".join(pr.get("risky_fields", [])) or "-"
+        vod_rows.append((r["name"], r["url"], pr["kind"], str(pr.get("sites", "-")), ks, risky, pr["note"]))
+    live_rows = [(r["name"], r["url"], lr["kind"], lr["note"]) for r, lr in live_results]
+    clean_rows = list(clean_report)
     lines = [
         "# awesome-zhuiju-free 同步报告",
         "",
@@ -519,11 +588,8 @@ def main() -> int:
         "| 名称 | URL | 结果 | 站点数 | jar/js/py/http | 风险字段 | 备注 |",
         "|---|---|---|---|---|---|---|",
     ]
-    for r, pr in results:
-        kinds = pr.get("api_kinds")
-        ks = f"{kinds['jar']}/{kinds['js']}/{kinds['py']}/{kinds['http']}" if kinds else "-"
-        risky = ",".join(pr.get("risky_fields", [])) or "-"
-        lines.append(f"| {r['name']} | {r['url']} | {pr['kind']} | {pr.get('sites', '-')} | {ks} | {risky} | {pr['note']} |")
+    for name, url, kind, sites, ks, risky, note in vod_rows:
+        lines.append(f"| {name} | {url} | {kind} | {sites} | {ks} | {risky} | {note} |")
     lines += [
         "",
         "## subscription 探测结果",
@@ -531,9 +597,9 @@ def main() -> int:
         "| 名称 | URL | 结果 | 备注 |",
         "|---|---|---|---|",
     ]
-    for r, lr in live_results:
-        lines.append(f"| {r['name']} | {r['url']} | {lr['kind']} | {lr['note']} |")
-    if clean_report:
+    for name, url, kind, note in live_rows:
+        lines.append(f"| {name} | {url} | {kind} | {note} |")
+    if clean_rows:
         lines += [
             "",
             "## 清洗明细（clean/）",
@@ -541,7 +607,7 @@ def main() -> int:
             "| 名称 | 原始 URL | 保留站点数 | 输出文件 | 备注 |",
             "|---|---|---|---|---|",
         ]
-        for disp, url, kept, fname, note in clean_report:
+        for disp, url, kept, fname, note in clean_rows:
             lines.append(f"| {disp} | {url} | {kept} | {fname} | {note} |")
     (out_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -554,6 +620,9 @@ def main() -> int:
         clean_count=len(clean_entries),
         live_count=len(lives),
         repo_url=args.repo_url,
+        vod_rows=vod_rows,
+        live_rows=live_rows,
+        clean_rows=clean_rows,
     )
     (out_dir / "index.html").write_text(index_html, encoding="utf-8")
     log(f"[done] outputs in {out_dir}")
