@@ -1,0 +1,44 @@
+README.md
+  9cdc8fea0bb942a7 30,95-117,139
+.github/workflows/sync-sources.yml
+  9cdc8fea0bb942a7 52-54
+sync_sources.py
+  9cdc8fea0bb942a7 28,30,280,509-656,696-698,964-975,1030,1093-1096,1262-1272,1279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "6b8d07741cfc12c76531773dbccfa35555d53aa7",
+  "prompts": {
+    "9cdc8fea0bb942a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "226c7bea-5925-469f-86d6-04e3d6245873",
+        "model": "deepseek-flash"
+      },
+      "human_author": "Panda Jiang",
+      "messages": [],
+      "total_additions": 213,
+      "total_deletions": 8,
+      "accepted_lines": 211,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "README.md": {
+          "additions": 25,
+          "deletions": 1,
+          "accepted_lines": 25
+        },
+        ".github/workflows/sync-sources.yml": {
+          "additions": 3,
+          "deletions": 1,
+          "accepted_lines": 3
+        },
+        "sync_sources.py": {
+          "additions": 185,
+          "deletions": 6,
+          "accepted_lines": 183
+        }
+      }
+    }
+  }
+}
