@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Sync sources from laoma528/awesome-zhuiju-free into WebHomeTV/FongMi-ready configs.
+"""Sync sources + apps from awesome-zhuiju-free and youhunwl/TVAPP into WebHomeTV/FongMi-ready output.
 
-Data source: https://github.com/laoma528/awesome-zhuiju-free (CC BY 4.0)
+Data sources:
+  https://github.com/laoma528/awesome-zhuiju-free (CC BY 4.0)
+  https://github.com/youhunwl/TVAPP                (Apache-2.0)
 Generator:   sync_sources.py
 
 Outputs (under --out, default ./out):
+  index.html                   Landing page: what is this / download apps / configure sources
+  apps.html, apps.json         App download page (open-source first, plain-language notes, deduped by name/version)
+  report.html, report.md       Probe report page / raw markdown
   zhuiju-vod-multi.json        Passthrough multi-warehouse config ({"urls":[...]}) for WebHomeTV/FongMi
-  zhuiju-live.json             Live playlist config built from the "subscription" category
-  zhuiju-vod-clean-multi.json  Multi-warehouse config pointing at sanitized copies in ./clean/ (clean mode)
-  clean/<id>.json              Sanitized single-warehouse configs (no hosts/doh/proxy/spider, CMS sites only)
-  report.md                    Human-readable probe report
+  zhuiju-live.json             Live playlist config ({"lives":[...]})
+  zhuiju-vod-clean-multi.json  Multi-warehouse config pointing at sanitized copies in ./clean/
+  clean/*.json                 Sanitized single-warehouse configs (no hosts/doh/proxy/spider, CMS sites only)
 
 Only Python 3 stdlib is required.
 """
@@ -545,6 +549,7 @@ BASE_CSS = """
   .how code { background: #131a30; padding: 1px 6px; border-radius: 5px; color: #cfe0ff; }
   .links { font-size: 13px; color: #6f7a99; }
   .links a { margin-right: 4px; }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
   .report { margin-top: 34px; }
   .report h2 { font-size: 18px; margin: 0 0 4px; }
   .report h3 { font-size: 15px; margin: 22px 0 8px; color: #cfd6ea; }
@@ -627,9 +632,8 @@ def _table(headers: list, rows: list) -> str:
 
 def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: int,
                  clean_count: int, live_count: int, repo_url: str | None,
-                 vod_rows: list | None = None, live_rows: list | None = None,
-                 clean_rows: list | None = None, app_count: int = 0) -> str:
-    """Landing page: 1) what is this  2) download apps  3) configure sources  + embedded report."""
+                 app_count: int = 0) -> str:
+    """Landing page: 1) what is this  2) download apps  3) configure sources (report lives on report.html)."""
     e = html.escape
     b = base.rstrip("/")
 
@@ -661,38 +665,6 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
     ]
     if repo_url:
         extra_links.append(f'<a href="{e(repo_url)}">源码仓库</a>')
-
-    vod_html_rows = []
-    for name, url, kind, sites, ks, risky, note, src in (vod_rows or []):
-        vod_html_rows.append(
-            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
-            f'<td class="num">{e(str(sites))}</td><td class="mono">{e(ks)}</td>'
-            f'<td class="mono">{e(risky)}</td><td class="note">{e(note)}</td></tr>')
-    live_html_rows = []
-    for name, url, kind, note, src in (live_rows or []):
-        live_html_rows.append(
-            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
-            f'<td class="note">{e(note)}</td></tr>')
-    clean_html_rows = []
-    for disp, url, kept, fname, note in (clean_rows or []):
-        out = f'<a href="clean/{e(fname)}">{e(fname)}</a>' if fname not in ("-", "") else "-"
-        clean_html_rows.append(
-            f'<tr><td title="{e(url)}">{e(str(disp))}</td><td class="num">{e(str(kept))}</td>'
-            f'<td class="mono">{out}</td><td class="note">{e(str(note))}</td></tr>')
-
-    report_html = "\n".join([
-        '  <section class="report" id="report">',
-        '    <h2>探测报告</h2>',
-        f'    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} · '
-        f'可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条 · 软件 {app_count} 款</p>',
-        '    <h3>点播配置探测（tvbox_config）</h3>',
-        _table(["名称", "来源", "结果", "站点数", "jar/js/py/http", "风险字段", "备注"], vod_html_rows),
-        '    <h3>直播源探测（subscription）</h3>',
-        _table(["名称", "来源", "结果", "备注"], live_html_rows),
-        '    <h3>清洗明细（clean/）</h3>',
-        _table(["名称", "保留站点数", "输出文件", "备注"], clean_html_rows),
-        '  </section>',
-    ])
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -734,16 +706,75 @@ def render_index(base: str, generated_at: str, upstream_updated_at, vod_count: i
 {chr(10).join(carousel)}
     </div>
     <p class="links" style="margin-top:14px">怎么用：软件里打开「配置」→「点播配置」→ 新增配置，粘贴 ① 或 ②；导入后会展开成多条线路，第一条自动加载，其余在配置列表里切换。直播填在「直播配置」里。<br>
-    原始文件：{' · '.join(extra_links)} · <a href="#report">查看下方探测报告 ↓</a></p>
+    原始文件：{' · '.join(extra_links)} · <a href="report.html">查看探测报告 →</a></p>
   </section>
-
-{report_html}
 
   <footer>
     本页只做配置同步和软件链接整理：不托管、不推荐任何影视内容；所有源均为第三方链接，时活时死，版权风险由使用者自行承担。下载软件请只走本页给出的原仓库链接，任何要你付费的都是骗子。每天北京时间 10:00 自动更新。
   </footer>
 </main>
 <script>{COPY_JS}</script>
+</body>
+</html>
+"""
+
+
+def render_report(generated_at: str, upstream_updated_at, vod_count: int, clean_count: int,
+                  live_count: int, app_count: int, vod_rows: list, live_rows: list,
+                  clean_rows: list) -> str:
+    """Standalone probe-report page."""
+    e = html.escape
+
+    vod_html_rows = []
+    for name, url, kind, sites, ks, risky, note, src in (vod_rows or []):
+        vod_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
+            f'<td class="num">{e(str(sites))}</td><td class="mono">{e(ks)}</td>'
+            f'<td class="mono">{e(risky)}</td><td class="note">{e(note)}</td></tr>')
+    live_html_rows = []
+    for name, url, kind, note, src in (live_rows or []):
+        live_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(name))}</td><td>{e(str(src))}</td><td>{_kind_badge(kind)}</td>'
+            f'<td class="note">{e(note)}</td></tr>')
+    clean_html_rows = []
+    for disp, url, kept, fname, note in (clean_rows or []):
+        out = f'<a href="clean/{e(fname)}">{e(fname)}</a>' if fname not in ("-", "") else "-"
+        clean_html_rows.append(
+            f'<tr><td title="{e(url)}">{e(str(disp))}</td><td class="num">{e(str(kept))}</td>'
+            f'<td class="mono">{out}</td><td class="note">{e(str(note))}</td></tr>')
+
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探测报告 · zhuiju-sources</title>
+<style>{BASE_CSS}</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← 返回首页</a>
+  <header>
+    <h1>探测报告</h1>
+    <p class="meta">生成于 {e(generated_at)} · 上游数据 updated_at={e(str(upstream_updated_at or "unknown"))} ·
+      可用线路（透传）{vod_count} 条 · 清洗后线路 {clean_count} 条 · 直播源 {live_count} 条 · 软件 {app_count} 款</p>
+    <p class="meta">来源：<a href="{ZHUJU_REPO}">awesome-zhuiju-free</a>（CC BY 4.0）、<a href="{TVAPP_REPO}">TVAPP</a>（Apache-2.0）·
+      原始文本：<a href="report.md">report.md</a></p>
+  </header>
+
+  <section class="report" id="report">
+    <h3>点播配置探测（tvbox_config + TVAPP 接口源，已去重）</h3>
+    {_table(["名称", "来源", "结果", "站点数", "jar/js/py/http", "风险字段", "备注"], vod_html_rows)}
+    <h3>直播源探测（subscription + TVAPP 直播源，已去重）</h3>
+    {_table(["名称", "来源", "结果", "备注"], live_html_rows)}
+    <h3>清洗明细（clean/）</h3>
+    {_table(["名称", "保留站点数", "输出文件", "备注"], clean_html_rows)}
+  </section>
+
+  <footer>
+    探测来自 GitHub Actions runner（海外网络），你在国内电视上的实际连通性可能不同，以电视实测为准。每天北京时间 10:00 自动更新。
+  </footer>
+</main>
 </body>
 </html>
 """
@@ -1103,6 +1134,20 @@ def main() -> int:
             lines.append(f"| {disp} | {url} | {kept} | {fname} | {note} |")
     (out_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    # 7b. report page
+    report_html = render_report(
+        generated_at=now_iso(),
+        upstream_updated_at=data.get("updated_at"),
+        vod_count=len(urls),
+        clean_count=len(clean_entries),
+        live_count=len(lives),
+        app_count=len(apps),
+        vod_rows=vod_rows,
+        live_rows=live_rows,
+        clean_rows=clean_rows,
+    )
+    (out_dir / "report.html").write_text(report_html, encoding="utf-8")
+
     # 8. landing page
     index_html = render_index(
         base=base,
@@ -1112,9 +1157,6 @@ def main() -> int:
         clean_count=len(clean_entries),
         live_count=len(lives),
         repo_url=args.repo_url,
-        vod_rows=vod_rows,
-        live_rows=live_rows,
-        clean_rows=clean_rows,
         app_count=len(apps),
     )
     (out_dir / "index.html").write_text(index_html, encoding="utf-8")

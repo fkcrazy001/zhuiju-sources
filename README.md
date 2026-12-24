@@ -21,13 +21,14 @@ sync_sources.py  ── 源：按规范化 URL 去重合并；TVAPP 收录但本
         │           清洗模式：剔除 hosts/doh/proxy/spider，只留 type 0/1 采集站
         ▼
 out/
- ├─ index.html                     首页：① 这是干什么的 ② 下载软件入口 ③ 三个源的区别 + 内嵌探测报告
+ ├─ index.html                     首页：① 这是干什么的 ② 下载软件入口 ③ 三个源的区别（不放报告，保持简短）
  ├─ apps.html / apps.json          软件下载页：开源优先推荐 + 每款软件的小白说明与下载链接
  ├─ zhuiju-vod-multi.json         透传多仓（{"urls":[...]}）
  ├─ zhuiju-vod-clean-multi.json   清洗多仓（指向同站点下的 clean/*.json）
  ├─ clean/*.json                  清洗后的单仓配置（无 hosts/doh/proxy/spider，仅 CMS 采集站）
  ├─ zhuiju-live.json              {"lives":[...]} 直播源配置
- └─ report.md                     探测报告（站点数、来源、风险字段、清洗明细）
+ ├─ report.html                   探测报告页（点首页「查看探测报告 →」跳转）
+ └─ report.md                     探测报告原始 Markdown
         │  GitHub Actions → artifact → deploy-pages
         ▼
 https://fkcrazy001.github.io/zhuiju-sources/
@@ -62,13 +63,14 @@ https://fkcrazy001.github.io/zhuiju-sources/
 
    | 用途 | 地址 |
    |---|---|
-   | 首页（三步说明 + 三个源 + 内嵌探测报告） | `https://fkcrazy001.github.io/zhuiju-sources/` |
+   | 首页（三步说明 + 三个源） | `https://fkcrazy001.github.io/zhuiju-sources/` |
    | 软件下载页（开源优先 + 小白说明） | `https://fkcrazy001.github.io/zhuiju-sources/apps.html` |
    | 软件数据 JSON | `https://fkcrazy001.github.io/zhuiju-sources/apps.json` |
    | ① 透传（源最多，含 jar；配置里的 hosts/doh/proxy 会生效） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-multi.json` |
    | ② 清洗（无 hosts/doh/proxy/spider，仅 CMS 采集站，源较少） | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-vod-clean-multi.json` |
    | ③ 直播 | `https://fkcrazy001.github.io/zhuiju-sources/zhuiju-live.json` |
-   | 探测报告 | `https://fkcrazy001.github.io/zhuiju-sources/report.md` |
+   | 探测报告页 | `https://fkcrazy001.github.io/zhuiju-sources/report.html` |
+  | 探测报告原始文本 | `https://fkcrazy001.github.io/zhuiju-sources/report.md` |
 
 ## 数据合并规则
 
